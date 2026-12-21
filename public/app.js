@@ -54,8 +54,6 @@ let fallbackTimer = null;
 //   进首屏靠顶栏那颗星,从首屏出去靠星河上的四个入口。
 const tabs = [
   ['chat',     '私聊',   '私聊'],
-  ['group',    '群聊',   '群聊'],
-  ['console',  '控制台', '日志'],
   ['memory',   '记忆',   '记忆'],
   ['settings', '设置',   '设置'],
 ];
@@ -108,6 +106,7 @@ function bindEvents() {
     if (action.closest('.msg-actions') && name !== 'copy-message') state.openMsgActions = null;
     if (name === 'tab') {
       state.tab = action.dataset.tab || 'chat';
+      if (state.tab === 'group' || state.tab === 'console') state.tab = 'chat';
       // 只有**进**「更多」那一下才放入场动画;页内任何重绘都不再重放
       state.moreAnim = state.tab === 'more';
       render();

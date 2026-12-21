@@ -18,9 +18,7 @@ const GUA = {
 // ★ tab 和首屏那五颗星是同一套（chat 由天池进，这里只列外圈五个），
 //   所以点房间走的是全站那条 data-action="tab" 路由，不需要在这儿再挂事件。
 const ROOMS = [
-  { room: '群聊', tab: 'group', gua: '兑', note: '兑为泽，为口，大家说话的地方' },
   { room: '记忆库', tab: 'memory', gua: '艮', note: '艮为山，止而藏之' },
-  { room: '控制台', tab: 'console', gua: '震', note: '震为雷，动起来的地方' },
   { room: '设置', tab: 'settings', gua: '巽', note: '巽为风，随你调' },
   { room: '更多', tab: 'more', gua: '坎', note: '坎在正北，往北去找' },
 ];

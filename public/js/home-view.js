@@ -82,9 +82,7 @@ function isIsleLayout(theme) { return theme !== 'starry'; }
 //   所以交错让位给了「放得下」。换素材后如果河居中,交错会自己回来。
 const GATES = [
   { tab: 'chat',     title: '私聊'    , hint: (s) => `与 ${s.assistantName || 'AI'} 畅聊`,   side: 'left', size: 13   },
-  { tab: 'group',    title: '群聊'    , hint: (s) => `${s.groupName || '小群'}，提到就唤起`, side: 'left', size: 10.5 },
   { tab: 'memory',   title: '记忆库',   hint: () => '珍藏回忆',                              side: 'right', size: 8.5  },
-  { tab: 'console',  title: '控制台',   hint: () => '看它怎么干活',                          side: 'left', size: 11   },
   { tab: 'settings', title: '设置',     hint: () => '名字 · 主题',                           side: 'left', size: 8    },
 ];
 

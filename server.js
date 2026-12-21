@@ -296,7 +296,7 @@ async function handleRequest(req, res) {
   }
 
   if (req.method === 'POST' && route === '/api/group/send') {
-    return handleSend(res, 'group', await readJson(req));
+    return sendJson(res, 404, { error: 'group chat is disabled in this fork' });
   }
 
   const favoriteMatch = route.match(/^\/api\/(chat|group)\/messages\/(\d+)\/favorite$/);
