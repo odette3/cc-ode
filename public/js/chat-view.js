@@ -1,7 +1,7 @@
 // 聊天页(私聊/群聊共用):消息列表、气泡、引用、附件、贴纸、输入栏草稿。
 // 事件路由留在 app.js 壳里:明天换皮只动这里的渲染,壳不动。
 // 玻璃拟态只给顶栏/输入栏/大卡片,不下放到每条气泡 —— 定稿如此,别扩大化。
-import { esc, escAttr, formatTime, formatDateTime, initials, isWideMessage, splitParagraphs } from './util.js';
+import { esc, escAttr, formatTime, formatDateTime, monogram, isWideMessage, splitParagraphs } from './util.js';
 import { renderMarkdown, mdInline } from './markdown.js';
 import { state, ICONS, TEMP_ID_PREFIX, MAX_ATTACHMENT_BYTES } from './state.js';
 
@@ -15,21 +15,21 @@ let shell = {
 };
 function setChatShellDeps(deps) { shell = { ...shell, ...deps }; }
 
-// 头像:先看用户设过没有,没设就用成套的星星默认图,再兜底首字母圆片。
+// 头像:用户设过就用那张图,没设就是衬线首字母圆片(雾蓝主题的默认头像)。
 // 判据用 role 不用发言人名字 —— 群里 sender 是自定义的,靠名字匹配会在改名那天全错。
 function avatarHtml(message) {
   const s = state.settings || {};
   const isAssistant = message && message.role === 'assistant';
   const custom = isAssistant ? s.assistant_avatar : s.user_avatar;
-  const fallbackStar = isAssistant ? '/assets/stars/star-private-core.webp' : '/assets/stars/star-group.webp';
+  const who = (message && message.sender) || (isAssistant ? s.assistantName : s.userName) || '';
+  if (!custom) return `<div class="avatar">${esc(monogram(who))}</div>`;
   // ★ 必须包 token:/uploads/ 服务端有鉴权,裸 src 在开口令的实例上 401 → onerror
   //   摘图退回首字母,自定义头像看起来"传了没生效"(8/14 她真机报的,测试实例不开鉴权测不出)。
-  const src = shell.protectedAssetUrl(custom || fallbackStar);
-  const who = (message && message.sender) || (isAssistant ? s.assistantName : s.userName) || '';
+  const src = shell.protectedAssetUrl(custom);
   // 图挂了就把 img 摘掉,露出底下的首字母 —— 不要一个碎图标杵在那儿。
   // ★ 连 has-img 一起摘:那个 class 把文字设成了 transparent(挡住名字从透明 PNG 底下透出来),
   //   不摘的话图挂了会变成**空白头像** —— 兜底静默失效,而且看起来跟"正常"一模一样。
-  return `<div class="avatar has-img">${esc(initials(who))}<img src="${escAttr(src)}" alt="" loading="lazy" onerror="this.remove();this.parentNode&&this.parentNode.classList.remove('has-img')"></div>`;
+  return `<div class="avatar has-img">${esc(monogram(who))}<img src="${escAttr(src)}" alt="" loading="lazy" onerror="this.remove();this.parentNode&&this.parentNode.classList.remove('has-img')"></div>`;
 }
 
 function renderChat(scope, rows) {

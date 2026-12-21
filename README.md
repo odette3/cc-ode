@@ -1,6 +1,6 @@
 # CC Companion App
 
-面向手机使用的自托管 AI Companion Web App。提供私聊、群聊、记忆、资料、配置、控制台和多主题界面；应用数据保存在运行主机本地，可连接 OpenAI 兼容 API、Claude Code Bridge 或 DSH。
+面向手机使用的自托管 AI Companion Web App。提供私聊、群聊、记忆、资料、配置、控制台，界面为雾蓝磨砂玻璃风格；应用数据保存在运行主机本地，可连接 OpenAI 兼容 API、Claude Code Bridge 或 DSH。
 
 [![CI](https://github.com/tjing9430/cc-companion-app/actions/workflows/ci.yml/badge.svg)](https://github.com/tjing9430/cc-companion-app/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -21,7 +21,7 @@ English: [README.en.md](README.en.md)
 - 在前端查看及编辑受控范围内的 Hook、Skill、Markdown 和配置文件。
 - Codex CLI 风格控制台、实时事件流、工具调用与文件改动差异。
 - OpenAI 兼容 API、Claude Code Bridge 和 DSH 的正文及推理流式显示。
-- 奶油白、浮岛、星空、暖深色主题和移动端 PWA。
+- 雾蓝磨砂玻璃界面（悬浮顶栏与底栏、四列图标首页、衬线标题与大号时钟）和移动端 PWA。
 - JSON 或 SQLite 本地存储，支持本机、局域网和 HTTPS 反向代理部署。
 
 ## 环境要求
@@ -160,9 +160,8 @@ JSON 后端主要使用 `app-data.json`；SQLite 后端使用 `app.db` 及其 WA
 ```text
 server.js                 HTTP API、静态服务和启动入口
 lib/                      状态、聊天、记忆、存储、SSE 和适配逻辑
-public/                   PWA 页面、样式、主题和静态资源
+public/                   PWA 页面、样式和静态资源（public/fonts 为自托管字体）
 public/js/                前端状态、视图、格式化与事件模块
-public/js/actions/        从主事件分发器拆出的 action
 bridge/                   Claude Code Bridge
 adapters/                 OpenAI、CLI 和 DSH 适配器
 scripts/                  检查、迁移、数据守卫和 UI 基线工具

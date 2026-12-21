@@ -95,7 +95,7 @@ test('slug 规则跟 GitHub 对得上(改标题的人靠它判断锚点会不会
 
 // ── README 里的**代码示例**会不会写出代码里根本没有的字段 ─────────────
 //
-// ★ 由来:README 的 `GATES` 示例里挂着 `star: 'star-moon.webp'`,
+// ★ 由来:README 的 `GATES` 示例(旧星空首页)里挂着 `star: 'star-moon.webp'`,
 //   而那个字段在 5acefed 就删了(图标改成按 tab 名推出来)。
 //   照着抄的人会设一个**没人读的字段**,不报错、不生效,自己还以为配好了。
 //   ⇒ 文档跟代码脱节是"忘了同步"型的错,而"记得同步"这条路今天已经被证伪过好几次。
@@ -109,13 +109,15 @@ test('★ README 若包含入口代码示例,字段必须在真实数据结构�
   const blocks = [...readme.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
   const keysIn = (src) => new Set([...src.matchAll(/(?:^|[{,]\s*)([a-zA-Z_$][\w$]*)\s*:/g)].map((m) => m[1]));
 
-  // GATES 那个示例(认得出来:含 side / size)
-  const gateEx = blocks.find((b) => /\bside\s*:/.test(b) && /\bsize\s*:/.test(b));
-  const gateReal = keysIn(home.slice(home.indexOf('const GATES'), home.indexOf('];', home.indexOf('const GATES'))));
-  if (gateEx) {
-    for (const k of keysIn(gateEx)) {
-      assert.ok(gateReal.has(k),
-        `README 的 GATES 示例里写了 \`${k}:\`,但 home-view.js 的 GATES 里没有这个字段。\n` +
+  // 首屏 TILES 那个示例(认得出来:含 tab / label / icon)。
+  // 2026-12 首屏从星空 GATES 换成雾蓝 TILES,判据跟着换 —— 守的事不变。
+  const tileEx = blocks.find((b) => /\btab\s*:/.test(b) && /\blabel\s*:/.test(b) && /\bicon\s*:/.test(b));
+  const tileReal = keysIn(home.slice(home.indexOf('const TILES'), home.indexOf('];', home.indexOf('const TILES'))));
+  assert.ok(tileReal.size, 'home-view.js 里找不到 const TILES —— 这条测试的锚丢了,先修锚');
+  if (tileEx) {
+    for (const k of keysIn(tileEx)) {
+      assert.ok(tileReal.has(k),
+        `README 的 TILES 示例里写了 \`${k}:\`,但 home-view.js 的 TILES 里没有这个字段。\n` +
         `照着抄的人会设一个没人读的字段 —— 不报错、不生效。要么改 README,要么这个字段该加回代码。`);
     }
   }

@@ -48,6 +48,13 @@ function initials(name) {
   return String(name || '?').trim().slice(0, 2).toUpperCase();
 }
 
+// 头像圆片上的**一个**字:名字的第一个字符(按码点取,emoji/生僻字不会被劈成半个)。
+// 雾蓝主题的默认头像是衬线首字母,一个字母比两个更像参考图里的「S」。
+function monogram(name) {
+  const first = [...String(name || '').trim()][0] || '·';
+  return first.toUpperCase();
+}
+
 // 「这条要不要占满一整行」——只看**正文**。
 // ★ 原来「有附件就 true」:那条规则成立的前提是**附件渲在气泡里面**,需要横向空间。
 //   附件已经搬到气泡外面了,前提没了,规则却留着 —— 于是"配一句话发张图"的消息,
@@ -146,9 +153,8 @@ function splitParagraphs(text) {
 // 她半夜看首屏就少一天。用户不关心 UTC,她只知道「今天」是几号。
 // 也不用毫秒差直接除 86400000 —— 那样半夜前后会抖出 ±1 天。
 //
-// ★ 这个数的算法全站只留一份:首屏(home-view / luopan)和设置页都走这里。
-//   ★ 星空 orrery.js **没有**走这里 —— 它自己内联算一份,口径相同(同样是本地零点),
-//     所以数值对得上;别照着上面那行去找它。
+// ★ 这个数的算法全站只留一份:首屏的陪伴卡(home-view)和设置页都走这里。
+//   (旧星空首页曾自己内联算过一份,已随旧主题退役。)
 function daysTogether(iso) {
   if (!iso) return 0;
   const [y, m, d] = String(iso).split('-').map(Number);
@@ -169,6 +175,7 @@ export {
   formatTime,
   formatDateTime,
   initials,
+  monogram,
   isWideMessage,
   isNearBottom,
   autosizeTextarea,

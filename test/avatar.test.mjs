@@ -94,7 +94,7 @@ test('★ 能力门:后端还不认头像字段时,设置页不许把控件摆�
   const { state } = await import('../public/js/state.js');
   const base = {
     appName: 'CC', userName: '我', assistantName: 'AI', groupName: '群', agentMention: 'assistant',
-    autoReplyGroup: false, theme: 'starry', featureCopyAll: true, featureRecall: true,
+    autoReplyGroup: false, theme: 'mist', featureCopyAll: true, featureRecall: true,
     featureDelete: true, featureAutoExtract: true, featureSemanticSearch: true,
     agent: { model: 'mock', configured: false, provider: 'mock' },
   };
@@ -107,7 +107,7 @@ test('★ 能力门:后端还不认头像字段时,设置页不许把控件摆�
   };
   const old = render({ ...base });
   assert.ok(!old.includes('data-action="pick-avatar"'), '旧后端下不该出现头像控件(点了也存不下)');
-  assert.ok(old.includes('主题'), '其余设置项要照常渲染 —— 门只关头像那一块,不能把整页带下水');
+  assert.ok(old.includes('你的名字') && old.includes('name="theme"'), '其余设置项要照常渲染 —— 门只关头像那一块,不能把整页带下水');
   const fresh = render({ ...base, user_avatar: '', assistant_avatar: '' });
   assert.ok(fresh.includes('data-action="pick-avatar"'), '新后端下必须出现头像控件');
 });

@@ -27,12 +27,24 @@ const DRAFT_KEY_PREFIX = 'cc_draft_';
 
 const TEMP_ID_PREFIX = 'temp-';
 
+// 线稿图标(24 格、1.5 描边、圆头圆角)。全站一套:底栏、首屏方块、菜单都从这里拿,
+// 粗细和端点一致,换主题色只需要改 currentColor。
+const svg = (body, sw = 1.5) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const ICONS = {
-  chat:    '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H8.5L5 16v-3H6a2 2 0 0 1-2-2V6z"/></svg>',
-  group:   '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.2" cy="7.8" r="2.5"/><circle cx="13.6" cy="8.6" r="2"/><path d="M2.5 16c.4-2.5 2.3-4 4.7-4s4.3 1.5 4.7 4M12 16c.3-1.9 1.6-3 3-3s2.5 1.1 2.5 3"/></svg>',
-  console: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M6 8l2.5 2L6 12M10.5 12.8h4"/></svg>',
-  memory:  '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h10v13l-5-3.5-5 3.5v-13z"/></svg>',
-  settings:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="2.5"/><path d="M10 2.5v2M10 15.5v2M3.5 10h2M14.5 10h2M5.4 5.4l1.4 1.4M13.2 13.2l1.4 1.4M5.4 14.6l1.4-1.4M13.2 6.8l1.4-1.4"/></svg>',
+  home:    svg('<rect x="4" y="4" width="6.6" height="6.6" rx="2.3"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="2.3"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="2.3"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="2.3"/>'),
+  chat:    svg('<path d="M12 4.6c4.4 0 8 2.9 8 6.5s-3.6 6.5-8 6.5c-.9 0-1.8-.1-2.6-.4L5.3 19l1-3.3C4.9 14.5 4 12.9 4 11.1 4 7.5 7.6 4.6 12 4.6Z"/><path d="M8.7 11.2h.01M12 11.2h.01M15.3 11.2h.01" stroke-width="2.1"/>'),
+  group:   svg('<circle cx="9" cy="9" r="3"/><circle cx="16.6" cy="10" r="2.4"/><path d="M3.8 19c.5-3 2.7-4.8 5.2-4.8s4.7 1.8 5.2 4.8M14.4 19c.3-2.2 1.8-3.5 3.4-3.5 1.5 0 2.7 1 3 3"/>'),
+  console: svg('<rect x="3.6" y="5" width="16.8" height="14" rx="3"/><path d="m7.4 9.8 2.6 2.2-2.6 2.2M12.6 14.6h4"/>'),
+  memory:  svg('<path d="M19.2 4.8c-6.6.4-10.6 4.5-10.8 10.6 6.1-.2 10.2-4.2 10.8-10.6Z"/><path d="M4.8 19.2 14.6 9.4"/>'),
+  settings:svg('<path d="M10.27 5.53L10.80 3.48L13.20 3.48L13.73 5.53L15.35 6.20L17.18 5.13L18.87 6.82L17.80 8.65L18.47 10.27L20.52 10.80L20.52 13.20L18.47 13.73L17.80 15.35L18.87 17.18L17.18 18.87L15.35 17.80L13.73 18.47L13.20 20.52L10.80 20.52L10.27 18.47L8.65 17.80L6.82 18.87L5.13 17.18L6.20 15.35L5.53 13.73L3.48 13.20L3.48 10.80L5.53 10.27L6.20 8.65L5.13 6.82L6.82 5.13L8.65 6.20Z"/><circle cx="12" cy="12" r="2.9"/>'),
+  more:    svg('<rect x="4" y="4" width="6.6" height="6.6" rx="2.3"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="2.3"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="2.3"/><path d="M16.7 13.6v6.2M13.6 16.7h6.2"/>'),
+  about:   svg('<circle cx="12" cy="12" r="8.2"/><path d="M12 11v5.2"/><path d="M12 7.9h.01" stroke-width="2.1"/>'),
+  menu:    svg('<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>', 1.6),
+  back:    svg('<path d="M14.6 5.6 8.2 12l6.4 6.4"/>', 1.7),
+  // 顶栏右侧的时辰小图:白天「云后的太阳」,夜里「月牙」。只是装饰,不是按钮。
+  day:     svg('<path d="M8.2 3.6v1.2M3.6 8.2h1.2M5 5l.85.85M11.4 5l-.85.85"/><path d="M5.6 10.6a3.1 3.1 0 1 1 5.6-2.8"/><path d="M9.4 19.6h8.2a3.4 3.4 0 0 0 .3-6.8 4.9 4.9 0 0 0-9.4 1.3 2.8 2.8 0 0 0 .9 5.5Z"/>'),
+  night:   svg('<path d="M15.6 4.6a7.4 7.4 0 1 0 3.8 11.2 6 6 0 0 1-3.8-11.2Z"/><path d="M18.6 4.2v2.2M17.5 5.3h2.2" stroke-width="1.3"/>'),
+  heart:   svg('<path d="M12 18.6s-6.6-4-6.6-8.8a3.6 3.6 0 0 1 6.6-2 3.6 3.6 0 0 1 6.6 2c0 4.8-6.6 8.8-6.6 8.8Z"/>', 1.3),
   plus:    '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg>',
   send:    '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10h13M11 4.5l5.5 5.5L11 15.5"/></svg>',
   sticker: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.7"/><circle class="sk-eye" cx="7.7" cy="8.5" r=".9" fill="currentColor" stroke="none"/><circle class="sk-eye sk-eye2" cx="12.3" cy="8.5" r=".9" fill="currentColor" stroke="none"/><path class="sk-mouth" d="M7.4 11.9c.7.9 1.6 1.4 2.6 1.4s1.9-.5 2.6-1.4"/></svg>',
@@ -50,7 +62,6 @@ const state = {
   // Filled by /api/bootstrap. The server owns the legal theme names; keeping
   // this empty until bootstrap avoids another browser-side whitelist.
   themes: [],
-  themeCycle: [],
   chat: [],
   group: [],
   events: [],
@@ -59,11 +70,8 @@ const state = {
   // 「更多」页那颗「关于」是否展开。★ 只活在内存里,不入库:
   // 它是一次浏览的临时状态,存下来只会让下次进页面莫名其妙已经开着。
   moreAbout: false,
-  // 「更多」页入场动画的一次性令牌。★ 进这一页时置真,**渲染完立刻清掉**。
-  //   不这么做的话:每次 render() 都会重建 .more-dial(新元素)→ 入场动画整个重放。
-  //   用户点一次换主题、盘转两次(本地先翻一次 render、settings 回来又一次)——
-  //   她说的"换主题为啥会有好几次动画"就是这个,**不是她点了好几次**。
-  moreAnim: false,
+  // 顶栏左侧「菜单」展开的那张小卡。只活在内存里,任何一次导航都会把它收起。
+  navMenuOpen: false,
   // 版本号由 /api/bootstrap 送来(服务端从 package.json 现读)。
   // ★ 默认空串:拿不到就**不显示版本那一行**,不摆一个写死的数字冒充。
   appVersion: '',

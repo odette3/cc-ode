@@ -32,7 +32,7 @@ const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 // 固定种子:每次跑都一样。内容全是假的,只为把各种 UI 分支撑出来。
 const SEED = {
   settings: { appName: 'CC Companion', userName: '我', assistantName: '助手', groupName: '小群',
-    agentMention: 'assistant', autoReplyGroup: false, theme: 'light' },
+    agentMention: 'assistant', autoReplyGroup: false, theme: 'mist' },
   chat_messages: [
     { id: 1, scope: 'chat', sender: '我', role: 'user', content: '在吗', created_at: '2026-01-01T10:00:00.000Z' },
     { id: 2, scope: 'chat', sender: '助手', role: 'assistant', content: '在的。**粗体**和 `代码`', created_at: '2026-01-01T10:00:05.000Z' },
@@ -75,7 +75,7 @@ const FINGERPRINT = () => {
     classes: [...classes].sort(),
     fields: [...document.querySelectorAll('input[name],textarea[name],select[name]')].map((e) => `${e.tagName.toLowerCase()}:${e.name}`).sort(),
     topbarTitle: document.querySelector('.topbar h1')?.textContent.trim() || null,
-    navCount: document.querySelectorAll('.nav button, .nav a').length,
+    navCount: document.querySelectorAll('.dock-btn').length,
     counts: { buttons: document.querySelectorAll('button').length, forms: document.querySelectorAll('form').length, articles: document.querySelectorAll('article').length },
     viewport: {
       clientWidth: document.documentElement.clientWidth,
@@ -119,15 +119,16 @@ async function capture(out) {
   await new Promise((r) => setTimeout(r, 2000));
 
   const wait = () => new Promise((r) => setTimeout(r, 700));
-  const nav = async (i) => { await page.evaluate((k) => { const n = document.querySelectorAll('.nav button, .nav a'); n[k]?.click(); }, i); await wait(); };
+  // 底栏四格:首页 / 私聊 / 记忆 / 设置(雾蓝主题起,导航在悬浮底栏 .dock 上)
+  const nav = async (i) => { await page.evaluate((k) => { const n = document.querySelectorAll('.dock-btn'); n[k]?.click(); }, i); await wait(); };
   const click = async (sel, k = 0) => { await page.evaluate((s, i) => { document.querySelectorAll(s)[i]?.click(); }, sel, k); await wait(); };
 
   const snap = {};
-  for (const [i, name] of [[0, 'chat'], [1, 'group'], [2, 'console'], [3, 'memory-home'], [4, 'settings']]) {
+  for (const [i, name] of [[0, 'home'], [1, 'chat'], [2, 'memory-home'], [3, 'settings']]) {
     await nav(i); snap[name] = await page.evaluate(FINGERPRINT);
   }
-  await nav(3);
-  await click('.mem-note', 0);        snap['memory-diary'] = await page.evaluate(FINGERPRINT);
+  await nav(2);
+  await click('.mem-stack', 0);        snap['memory-diary'] = await page.evaluate(FINGERPRINT);
   await click('.diary-write');        snap['memory-writer'] = await page.evaluate(FINGERPRINT);
   await click('.diary-write');
   await click('.diary-tool');         snap['memory-tools'] = await page.evaluate(FINGERPRINT);
@@ -135,7 +136,7 @@ async function capture(out) {
   await click('.memory-card-top', 0); snap['memory-reader'] = await page.evaluate(FINGERPRINT);
   await click('.memory-back');
   await page.evaluate(() => document.querySelector('.topbar-back')?.click()); await wait();
-  await click('.mem-note', 1);        snap['memory-docs'] = await page.evaluate(FINGERPRINT);
+  await click('.mem-stack', 1);        snap['memory-docs'] = await page.evaluate(FINGERPRINT);
   snap.__errors = errors;
 
   fs.writeFileSync(out, JSON.stringify(snap, null, 1));

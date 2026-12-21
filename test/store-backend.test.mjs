@@ -17,7 +17,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATE_IMPORT = JSON.stringify(pathToFileURL(path.join(REPO, 'lib', 'state.js')).href);
 const SEED = {
   counters: { message: 9, memory: 5, console: 3 },
-  settings: { appName: 'CC', userName: '我', assistantName: 'AI', theme: 'starry' },
+  settings: { appName: 'CC', userName: '我', assistantName: 'AI', theme: 'mist' },
   chat_messages: [
     { id: 1, scope: 'chat', sender: '我', role: 'user', content: '在吗', session_id: 'sx', created_at: '2026-01-01T10:00:00.000Z' },
     { id: 2, scope: 'chat', sender: 'AI', role: 'assistant', content: '在的', session_id: 'sx', created_at: '2026-01-01T10:00:05.000Z' },
@@ -77,7 +77,7 @@ test('★ 切 sqlite:数据一字不差,而且 JSON 原封不动(它就是回滚
   assert.equal(r.code, 0, r.err);
   const got = JSON.parse(r.out);
   assert.deepEqual(got.msgs, [[1, '在吗', 'sx'], [2, '在的', 'sx']], '接管后数据要一字不差');
-  assert.equal(got.settings, 'starry');
+  assert.equal(got.settings, 'mist');
   assert.equal(got.counters, 9);
   assert.ok(fs.existsSync(path.join(dir, 'app.db')), '该建库了');
   assert.deepEqual(fs.readFileSync(jsonPath), before, '★ 接管不许动 JSON —— 动了回滚就没了');

@@ -1,6 +1,5 @@
-// 记忆页全家:首屏三张撕纸便签 / 日记列表 / 全屏本子 / 写日记 / 资料库。
+// 记忆页全家:首屏四张磨砂卡 / 日记列表 / 全屏阅读 / 写日记 / 资料库 / 配置。
 // 事件路由留在 app.js 壳里:换皮只动渲染,壳不动。
-// ★ 记忆页 UI 明天不许动(星空主题的红线),所以这一刀纯搬位置,一个字节没改渲染。
 import { esc, escAttr, formatDateTime, formatDocSize, memoryTime, memoryMonthLabel, memoryMood } from './util.js';
 import { state, memoryAuthor } from './state.js';
 import { renderMarkdown } from './markdown.js';
@@ -29,42 +28,41 @@ function memoryTabHeading() {
   return { title: '记忆', subtitle: '今天想翻哪一叠?' };
 }
 
-// 撕纸的毛边 = feTurbulence 位移,只作用在「纸面层」;字浮在上面,一点不糊
-const TORN_DEFS = `
-<svg class="torn-defs" width="0" height="0" aria-hidden="true" focusable="false">
-  <filter id="tornA"><feTurbulence type="fractalNoise" baseFrequency="0.016 0.042" numOctaves="4" seed="7" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G"/></filter>
-  <filter id="tornB"><feTurbulence type="fractalNoise" baseFrequency="0.018 0.038" numOctaves="4" seed="21" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="14" xChannelSelector="R" yChannelSelector="G"/></filter>
-  <filter id="tornC"><feTurbulence type="fractalNoise" baseFrequency="0.015 0.045" numOctaves="4" seed="42" result="n"/>
-    <feDisplacementMap in="SourceGraphic" in2="n" scale="18" xChannelSelector="R" yChannelSelector="G"/></filter>
-</svg>`;
-
-// 记忆首屏:三张撕纸便签贴在横线纸上 —— 「今天想翻哪一叠?」
+// 记忆首屏:四张磨砂卡片排成两列 —— 「今天想翻哪一叠?」
+// 每张卡 = 圆角图标方块 + 英文衬线小标 + 中文名 + 条数。条数旁边的小金点只在那一叠**非空**时亮。
 function renderMemoryHome() {
   const all = Array.isArray(state.memories) ? state.memories : [];
   const mine = all.filter((m) => !(m.tags || []).some((t) => String(t) === 'auto'));
   const docs = Array.isArray(state.documents) ? state.documents : [];
-  const note = (cls, tab, kicker, name, count, unit) => `
-    <button type="button" class="mem-note ${cls}" data-action="memory-tab" data-tab="${tab}">
-      <span class="mem-note-paper" aria-hidden="true"></span>
-      <span class="mem-note-grid" aria-hidden="true"></span>
-      <span class="mem-note-tape" aria-hidden="true"></span>
-      <span class="mem-note-kicker">${kicker}</span>
-      <span class="mem-note-name">${name}</span>
-      <span class="mem-note-count">${count} ${unit}</span>
+  const configCount = (state.configFiles || []).length;
+  const card = (tab, icon, kicker, name, count, unit) => `
+    <button type="button" class="glass-card mem-stack" data-action="memory-tab" data-tab="${tab}">
+      <span class="tile-icon" aria-hidden="true">${icon}</span>
+      <span class="mem-stack-kicker">${kicker}</span>
+      <span class="mem-stack-name">${name}</span>
+      <span class="mem-stack-count">${count ? '<i class="gold-dot" aria-hidden="true"></i>' : ''}${count} ${unit}</span>
     </button>`;
   return `
-    <div class="mem-home">
-      ${TORN_DEFS}
-      ${note('n1 a', 'diary', 'DIARY · 自己写的', '日记', mine.length, '篇')}
-      ${note('n2 b', 'docs', 'DOCS · 存起来备查', '资料库', docs.length, '份')}
-      ${note('n3 c', 'all', 'ALL · 聊天里自动记的', '全部条目', all.length, '条')}
-      ${note('n4 a', 'config', 'CONFIG · HOOK / SKILL / MD', '配置', (state.configFiles || []).length || '打开', (state.configFiles || []).length ? '份' : '')}
-      <span class="mem-home-dot" aria-hidden="true"></span>
-      <span class="mem-home-heart" aria-hidden="true">♡</span>
+    <div class="mem-stacks">
+      ${card('diary', ICON_DIARY, 'Diary', '日记', mine.length, '篇')}
+      ${card('docs', ICON_DOCS, 'Library', '资料库', docs.length, '份')}
+      ${card('all', ICON_ALL, 'Everything', '全部条目', all.length, '条')}
+      ${configCount
+        ? card('config', ICON_CONFIG, 'Config', '配置', configCount, '份')
+        : `<button type="button" class="glass-card mem-stack" data-action="memory-tab" data-tab="config">
+            <span class="tile-icon" aria-hidden="true">${ICON_CONFIG}</span>
+            <span class="mem-stack-kicker">Config</span>
+            <span class="mem-stack-name">配置</span>
+            <span class="mem-stack-count">Hook · Skill · MD</span>
+          </button>`}
     </div>`;
 }
+
+const line = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const ICON_DIARY = line('<path d="M6.5 4.5h9.8a1.7 1.7 0 0 1 1.7 1.7v11.6a1.7 1.7 0 0 1-1.7 1.7H6.5z"/><path d="M6.5 4.5v15M9.8 9h5M9.8 12.2h3.6"/>');
+const ICON_DOCS = line('<path d="M5 6.8c2.6-1.4 5-1.4 7 0 2-1.4 4.4-1.4 7 0v11c-2.6-1.4-5-1.4-7 0-2-1.4-4.4-1.4-7 0z"/><path d="M12 6.8v11"/>');
+const ICON_ALL = line('<rect x="4.5" y="5" width="15" height="4.2" rx="1.6"/><rect x="4.5" y="10.4" width="15" height="4.2" rx="1.6"/><rect x="4.5" y="15.8" width="15" height="3.4" rx="1.4"/>');
+const ICON_CONFIG = line('<path d="m9 8.5-3.5 3.5L9 15.5M15 8.5l3.5 3.5-3.5 3.5M13.2 6.5l-2.4 11"/>');
 
 function renderMemory() {
   // 返回箭头在顶栏(‹ 日记),页里不再放导航

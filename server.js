@@ -23,7 +23,7 @@ import {
   QUOTA_ADAPTER_URL, QUOTA_ADAPTER_TOKEN, QUOTA_ADAPTER_TIMEOUT_MS,
   HEARTBEAT_ENABLED, HEARTBEAT_INTERVAL_MINUTES, HEARTBEAT_MIN_IDLE_MINUTES,
   HEARTBEAT_QUIET_START, HEARTBEAT_QUIET_END,
-  THEMES, THEME_CYCLE,
+  THEMES, DEFAULT_THEME,
   store, saveStore, nextId, newSessionId, normalizeSession, normalizeSettings, normalizeAvatar,
   publicSettings, publicSession, applySettingsRename, agentStatus, flushStore,
 } from './lib/state.js';
@@ -166,7 +166,6 @@ async function handleRequest(req, res) {
       storage: STORE_FILE,
       session: publicSession(),
       themes: THEMES,
-      theme_cycle: THEME_CYCLE,
       agent: agentStatus(),
     });
   }
@@ -184,7 +183,6 @@ async function handleRequest(req, res) {
       memories: listMemories(url.searchParams.get('q') || ''),
       session: publicSession(),
       themes: THEMES,
-      theme_cycle: THEME_CYCLE,
       // ★ 版本从 package.json 现读,不在前端写死一个字符串。
       //   写死的版本号不会报错,只会安静地过期 —— 「关于」上挂一个错版本比不挂更糟:
       //   用户拿它报 bug,我们照着它去查一个不存在的版本。
@@ -570,6 +568,8 @@ function serviceWorkerTrackedFiles() {
     }
   };
   walk('assets');
+  // 字体同理:缓存优先,换字体不改 js/css 的话版本号不会动。
+  walk('fonts');
   return tracked;
 }
 
@@ -615,15 +615,13 @@ function serveStatic(req, res, route) {
     return fs.createReadStream(fallback).pipe(res);
   }
   // ★ 首帧就把主题落在 <body> 上。
-  //   原来 `data-theme` 是 JS 拿到 settings 之后才写的,于是**第一帧是默认主题**
-  //   ——实测 DOMContentLoaded 和第一帧时 body 上都是空的,末态才变成 starry。
-  //   两个后果:①用星空主题的人先看见一帧深色默认皮 ②`.sky-galaxy` 的
-  //   `opacity:0 → 1` 因为**发生了状态变化**而触发过渡,银河是"淡进来"的。
+  //   原来 `data-theme` 是 JS 拿到 settings 之后才写的,于是**第一帧没有主题**
+  //   ——实测 DOMContentLoaded 和第一帧时 body 上都是空的,末态才挂上主题。
   //   在这儿注入之后,首帧就是终态:没有错帧,也没有状态变化可过渡。
   //   ★ 放在服务端而不是 localStorage:第一次访问的人也吃得到。
   if (requested === '/index.html') {
-    const theme = (store.settings && store.settings.theme) || 'dark';
-    const safe = THEMES.includes(theme) ? theme : 'dark';
+    const theme = (store.settings && store.settings.theme) || DEFAULT_THEME;
+    const safe = THEMES.includes(theme) ? theme : DEFAULT_THEME;
     const html = fs.readFileSync(filePath, 'utf8').replace('<body>', `<body data-theme="${safe}">`);
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
     return res.end(html);

@@ -25,6 +25,7 @@ This repository is a clean open-source starter. It intentionally does not includ
 - Inline unsent drafts in private and group chat, including frontend-cached text parts and attachment previews before send.
 - Memory view for diary-like persistent notes used by the assistant prompt, with search, edit, delete, import, and export.
 - Settings view for public app preferences, including a persistent quota status card when a quota adapter is configured.
+- Misty frosted-glass interface: floating top bar and dock, a four-column icon home with a serif title and large clock, self-hosted fonts.
 - Local file-backed storage under `data/app-data.json`.
 - Image/file uploads under `data/uploads`, with browser-side photo compression for mobile uploads.
 - Built-in mock agent for instant local testing.

@@ -2,18 +2,28 @@
 // notifySupported/notifyEnabled 留在 app.js 壳里(它们碰浏览器通知权限,属于壳的职责),
 // 这里当参数收 —— 渲染模块不直接问浏览器要状态。
 
-import { esc, escAttr, formatDateTime, daysTogether } from './util.js';
+import { esc, escAttr, formatDateTime, daysTogether, monogram } from './util.js';
 import { state, protectedAssetUrl } from './state.js';
 
 function renderSettings({ notifySupported, notifyEnabled }) {
   const s = state.settings;
-  const themeLabels = { dark: '暖深色', light: '奶油白', starry: '星空', island: '浮岛' };
-  const themeOptions = (state.themes || []).map((theme) =>
+  // 主题名单由服务端下发(state.themes),这里只管显示名。
+  // ★ 只有一个主题时不摆下拉框 —— 一个选项的下拉是摆设;用隐藏字段把值原样带回去。
+  const themeLabels = { mist: '雾蓝' };
+  const themes = state.themes || [];
+  const themeOptions = themes.map((theme) =>
     `<option value="${escAttr(theme)}" ${s.theme === theme ? 'selected' : ''}>${esc(themeLabels[theme] || theme)}</option>`
   ).join('');
+  const themeField = themes.length > 1 ? `
+        <div class="form-row">
+          <label>主题</label>
+          <select name="theme">
+            ${themeOptions}
+          </select>
+        </div>` : `<input type="hidden" name="theme" value="${escAttr(themes[0] || s.theme || '')}">`;
   return `
     <form class="panel stack" data-settings-form="1">
-      <h2>设置</h2>
+      <h2 class="serif-title">Preferences</h2>
       ${renderQuotaPanel()}
       <div class="settings-grid">
         ${field('userName', '你的名字', s.userName)}
@@ -27,12 +37,7 @@ function renderSettings({ notifySupported, notifyEnabled }) {
           <input id="session-max-tokens" name="session_max_tokens_k" type="range" min="32" max="960" step="16" value="${Number(s.session_max_tokens_k || 600)}">
           <p class="form-hint">达到长度后不会打断回复；连续 5 分钟没有聊天且 agent 没有活动时，才生成交接并更换 session。</p>
         </div>
-        <div class="form-row">
-          <label>主题</label>
-          <select name="theme">
-            ${themeOptions}
-          </select>
-        </div>
+        ${themeField}
         ${Object.prototype.hasOwnProperty.call(s, 'companion_since') ? `
         <div class="form-row">
           <label>陪伴起算日</label>
@@ -48,11 +53,13 @@ function renderSettings({ notifySupported, notifyEnabled }) {
         <div class="form-row avatar-row">
           <label>头像</label>
           <div class="avatar-picks">
-            ${[['user_avatar', s.userName, '/assets/stars/star-group.webp'],
-               ['assistant_avatar', s.assistantName, '/assets/stars/star-private-core.webp']].map(([f, who, dflt]) => `
+            ${[['user_avatar', s.userName],
+               ['assistant_avatar', s.assistantName]].map(([f, who]) => `
               <div class="avatar-pick">
                 <button type="button" class="avatar-pick-btn" data-action="pick-avatar" data-field="${f}" title="点一下换图">
-                  <img src="${escAttr(protectedAssetUrl(s[f] || dflt))}" alt="">
+                  ${s[f]
+                    ? `<img src="${escAttr(protectedAssetUrl(s[f]))}" alt="">`
+                    : `<span class="mono">${esc(monogram(who))}</span>`}
                 </button>
                 <span class="avatar-pick-who">${esc(who || '')}</span>
                 ${s[f] ? `<button type="button" class="avatar-pick-clear" data-action="clear-avatar" data-field="${f}">默认</button>` : ''}

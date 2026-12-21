@@ -1,4 +1,4 @@
-// 两条**只在样式表里成立、但没有任何东西守着**的隐含依赖。
+// **只在样式表里成立、但没有任何东西守着**的隐含依赖。
 //
 // 它们的共同点:改坏了以后**没有任何报错**,页面照常渲染,只是某个兜底静默失效。
 // 评审那句是判据:「注释挡不住它 —— 让它会红。」
@@ -73,42 +73,8 @@ function lastDeclaration(sel, prop) {
   return found;
 }
 
-test('★ 占位圆的尺寸来源:.sg-star 在**两套布局下都**拿得到确定高度', () => {
-  // ⚠️ 第一版我把不变量写成「.sky-gate 必须有确定高度」—— **错的**:
-  //    非星空主题下它本来就是 `height:auto`(styles.css 里明写着),
-  //    那一档 .sg-star 直接吃 `height:var(--size)`,根本不靠 .sky-gate。
-  //    写成那样的话,这条测试会对着一份**完全正确**的样式表报红。
-  // ⇒ 真正的不变量是**终点**不是中途:.sg-star 得有确定高度,两条路径各自成立。
-  const gate = lastDeclaration('.sky-gate', 'height');
-  assert.ok(gate && gate.value !== 'auto', [
-    '星空档:.sky-gate 的高度没了或变成 auto。',
-    '链条是 .sky-gate 有确定高度 → .sg-star{height:100%} → .sg-star:not(.lit){aspect-ratio} 推出宽度',
-    '   → 占位圆才有地方画。断在这儿,占位圆一次都不会出现,**而且没有任何报错**。',
-  ].join('\n'));
-
-  const plain = lastDeclaration('body:not([data-theme="starry"]):not([data-theme="island"]) .sg-star', 'height');
-  assert.ok(plain && plain.value !== 'auto', [
-    '竖列档(暖深色/奶油白):.sg-star 的高度没了或变成 auto。',
-    '这一档不经过 .sky-gate(它就是 auto),.sg-star 直接吃 var(--size)。',
-    '⚠️ 2026-08-14 选择器由 `:not(starry)` 收紧成 `:not(starry):not(island)` —— 浮岛走绝对定位,不该被压成竖列。',
-  ].join('\n'));
-
-  // ★ 第三条路径:浮岛。它和星空一样走绝对定位,**但高度是自己那条 clamp**
-  //   (岛比徽章大得多,徽章那档的上限 132px 会把竖岛齐腰砍掉)。
-  //   ⚠️ 这条必须单独钉:如果哪天有人把 island 的 .sky-gate 规则删了,
-  //     它会**掉回** `.sky-gate` 那条基础规则 —— 高度仍然"有值",测试若只问
-  //     「有没有确定高度」会绿,但岛已经被砍矮了。所以这里问的是**它自己那条在不在**。
-  const isle = lastDeclaration('body[data-theme="island"] .sky-gate', 'height');
-  assert.ok(isle && isle.value !== 'auto',
-    '浮岛档:body[data-theme="island"] .sky-gate 的高度规则没了 —— 岛会掉回徽章那档的 132px 上限被砍矮');
-  assert.match(isle.value, /clamp\(/, `浮岛的高度应当是 clamp(下限, var(--size), 上限),实际 "${isle.value}"`);
-});
-
-test('★ .sg-star:not(.lit) 的兜底宽高比还在(它是占位圆唯一的尺寸来源)', () => {
-  const ar = lastDeclaration('.sg-star:not(.lit)', 'aspect-ratio');
-  assert.ok(ar, '兜底宽高比没了 —— 图没到的时候 .sg-star 会塌成 0×0,占位圆等于不存在');
-  assert.match(ar.value, /^\d+\s*\/\s*\d+$/, `期望一个纯比例,实际 "${ar.value}"`);
-});
+// 2026-12:原来这里还有两条守 .sg-star 占位圆尺寸链的测试(星空/浮岛首页),
+// 随四套旧主题一起退役 —— 它们守的那块界面已经不存在了,留着只会对着空气报红。
 
 test('★★ 圆点那块必须**赢下**层叠 —— 判据是"最后生效的 padding 是 0"', () => {
   // ⚠️ 第一版我写的是「圆点块的位置要在 padding 块后面」,结果对着一份正确的样式表报红:

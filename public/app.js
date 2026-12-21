@@ -5,7 +5,6 @@ import {
   debounce,
   formatTime,
   formatDateTime,
-  initials,
   isWideMessage,
   isNearBottom,
   autosizeTextarea,
@@ -15,9 +14,7 @@ import {
   memoryMood,
 } from './js/util.js';
 import { renderMarkdown, mdInline, mdSafeUrl } from './js/markdown.js';
-import { hydrateStarry } from './js/starry.js';
-import { hydrateLuopan } from './js/luopan.js';
-import { renderHome } from './js/home-view.js';
+import { renderHome, tickHomeClock, isDaytime } from './js/home-view.js';
 import { renderMore, loadSwVersion } from './js/more-view.js';
 import {
   CONSOLE_COMMANDS,
@@ -35,8 +32,7 @@ import {
 } from './js/state.js';
 import { renderConsole, renderConsoleEvent } from './js/console-view.js';
 import { scanMeta } from './js/stream-format.js';
-import { cycleTheme } from './js/actions/theme.js';
-import { renderSettings, renderQuotaPanel, agentProviderLabel } from './js/settings-view.js';
+import { renderSettings, renderQuotaPanel } from './js/settings-view.js';
 import { renderMemory, renderMemoryReader, memoryTabHeading } from './js/memory-view.js';
 import {
   renderChat, renderChatToolsMenu, renderChatSearchBtn, renderFavFilterBtn,
@@ -49,14 +45,18 @@ let fallbackTimer = null;
 
 
 
-// ★ 'home' 不在这个列表里 —— 它是落地页不是并列 tab:
-//   ① 样稿上首屏没有底栏 ② 塞进去底栏就是 6 格,390px 上挤到换行
-//   进首屏靠顶栏那颗星,从首屏出去靠星河上的四个入口。
-const tabs = [
-  ['chat',     '私聊',   '私聊'],
-  ['memory',   '记忆',   '记忆'],
-  ['settings', '设置',   '设置'],
+// 底栏(悬浮磨砂胶囊)。四格:首页、私聊、记忆、设置。
+// ★「更多」不在底栏上 —— 它从首屏方块和顶栏菜单进,在底栏上算作「首页」的一部分。
+const DOCK = [
+  ['home',     '首页'],
+  ['chat',     '私聊'],
+  ['memory',   '记忆'],
+  ['settings', '设置'],
 ];
+// 顶栏左侧菜单里的去处 = 底栏四格 + 更多。
+const MENU = [...DOCK.slice(0, 2), ['memory', '记忆库'], DOCK[3], ['more', '更多']];
+// 顶栏中间的宽字距标题。
+const PAGE_TITLES = { home: 'Home', settings: 'Settings', more: 'More' };
 
 boot();
 
@@ -67,6 +67,8 @@ setChatShellDeps({ findMessageById, loadDraft, protectedAssetUrl });
 async function boot() {
   bindEvents();
   registerServiceWorker();
+  // 首屏时钟每秒走一格:只改两段文字,不整页重绘(见 home-view.js 的 tickHomeClock)。
+  setInterval(() => { if (state.tab === 'home') tickHomeClock(document); }, 1000);
   await loadBootstrap();
   connectStream();
 }
@@ -104,17 +106,17 @@ function bindEvents() {
     if (!action) return;
     const name = action.dataset.action;
     if (action.closest('.msg-actions') && name !== 'copy-message') state.openMsgActions = null;
+    if (name === 'toggle-nav-menu') {
+      state.navMenuOpen = !state.navMenuOpen;
+      render();
+      return;
+    }
     if (name === 'tab') {
       state.tab = action.dataset.tab || 'chat';
       if (state.tab === 'group' || state.tab === 'console') state.tab = 'chat';
-      // 只有**进**「更多」那一下才放入场动画;页内任何重绘都不再重放
-      state.moreAnim = state.tab === 'more';
+      state.navMenuOpen = false;
       render();
       await refreshCurrent().catch(handleBackgroundError);
-    }
-    if (name === 'cycle-theme') {
-      await cycleTheme({ state, api, cacheBootstrap, applyTheme, render, reportError: handleBackgroundError });
-      return;
     }
     if (name === 'console-view') {
       state.consoleView = action.dataset.view === 'term' ? 'term' : 'flow';
@@ -440,7 +442,9 @@ function bindEvents() {
       state.memoryTagFilter = '';
       state.memoryQuery = '';
       render();
-      if (state.memoryTab === 'docs') loadDocuments();
+      // 记忆首屏的「资料库 N 份」读 state.documents —— 资料只在进资料库时才拉,
+      // 不在回首屏时补一次的话,首屏会一直写着 0 份(而资料库里明明有)。
+      if (state.memoryTab === 'docs' || state.memoryTab === 'home') loadDocuments();
       else if (state.memoryTab === 'config') loadConfigFiles();
       else if (hadQuery) loadMemories();
     }
@@ -827,6 +831,7 @@ async function refreshCurrent() {
     else if (state.tab === 'memory') {
       if (state.memoryTab === 'config') await loadConfigFiles();
       else if (state.memoryTab === 'docs') await loadDocuments();
+      else if (state.memoryTab === 'home') await Promise.all([loadMemories(), loadDocuments()]);
       else await loadMemories();
     }
     else if (state.tab === 'settings') await loadQuota();
@@ -1098,57 +1103,17 @@ function render() {
   applyTheme();
   root.innerHTML = `
     <div class="layout">
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-mark">${esc(initials(state.settings.assistantName))}</div>
-          <div>
-            <div class="brand-title">${esc(state.settings.appName)}</div>
-            <div class="brand-subtitle">${esc(agentProviderLabel())}</div>
-          </div>
-        </div>
-        <nav class="nav">${tabs.map(([id, label, short]) => navButton(id, label, short)).join('')}</nav>
-        <div class="side-footer">
-          <div>用户：${esc(state.settings.userName)}</div>
-          <div>AI：${esc(state.settings.assistantName)}</div>
-        </div>
-      </aside>
       <section class="main">
         ${renderTopbar()}
         <div class="content">${renderTab()}</div>
       </section>
+      ${renderDock()}
     </div>
+    ${renderNavMenu()}
     ${renderMemoryReader()}
     ${renderLightbox()}
     ${renderFilePreview()}`;
   scrollLists();
-  // 星空主题的动态零件(背景星野 / 页头主星的环和珠子)要在 DOM 落地之后挂。
-  // 非 starry 主题时它自己会把东西收干净,不用在这儿判断。
-  hydrateStarry(root);
-  // 罗盘首屏(简约主题)的动态零件:刻度/八卦/节气环/外圈房间都在 DOM 落地之后画。
-  // 非简约主题时它自己把上一份收干净,不用在这儿判断。
-  hydrateLuopan(root, state.settings || {});
-  // (首屏不再需要水合:新素材把银河和夜空画在同一张图里,没有要 JS 撒的星尘了)
-  markLoadedIcons(root);
-  // ★ 令牌用完即焚 —— 放在这儿而不是 renderMore 里面,是为了让渲染函数保持"只读 state"。
-  //   (renderMore 里改 state 也能work,但那会让"渲染有副作用"成为这个文件的先例。)
-  if (state.moreAnim) state.moreAnim = false;
-}
-
-// 入口图标:DOM 刚重建完,**已经加载好的图立刻补上 .lit**,别等它的 load 事件。
-//
-// ★ 为什么需要这一步:每次 render() 都会把首屏整块重建,新的 <img> 上没有 .lit;
-//   图明明在缓存里(complete=true),但 `.lit` 要等 load 事件那个**任务**才补上 ——
-//   中间那一帧占位圆是亮着的。实测热缓存三轮里两轮抓到 `6 星 / 0 lit / 6 张图已完成` 的采样帧。
-//   ⚠️ 那一帧的可见性其实很低(占位圆画在徽章底下、又不到 60ms),
-//      **但这行代码的成本比"它到底看不看得见"这个问题还低**,就不留着了。
-// ★ 同时它也堵住评审提的那个反向竞态(load 早于监听挂上 → .lit 永远打不上)。
-//   ⚠️ 那个竞态我**没能复现**(冷 1 轮 + 热 3 轮,终态全是 6/6/6)——
-//      内联 onload 是随元素一起解析的,load 又必然异步派发,理论上轮不到它。
-//      写这一行不是因为量到了它,是因为**我的测量证不了"永远不会"**,而这行只要三句。
-function markLoadedIcons(scope) {
-  for (const img of scope.querySelectorAll('.sg-star img')) {
-    if (img.complete && img.naturalWidth > 0) img.parentNode.classList.add('lit');
-  }
 }
 
 function renderLightbox() {
@@ -1277,54 +1242,54 @@ function renderAuth() {
     </main>`;
 }
 
+// 顶栏:悬浮的磨砂胶囊。左边菜单(记忆子页换成返回),中间宽字距标题,右边一枚小图标。
+// ★ 右边那枚在聊天页让位给搜索/收藏这些真按钮;其余页是**装饰性**的时辰小图
+//   (白天云后的太阳、夜里月牙)—— 它不是按钮、也不是在线状态点(那个点是用户明确要求删掉的)。
 function renderTopbar() {
-  // 记忆 tab 的顶栏跟着小 tab 走 —— 页里不再重复一遍标题
+  const s = state.settings;
   const mem = state.tab === 'memory' ? memoryTabHeading() : null;
-  const title = mem ? mem.title : (state.tab === 'chat'
-    ? state.settings.assistantName
-    : (state.tab === 'home'
-      ? state.settings.appName
-      : state.tab === 'group'
-      ? state.settings.groupName
-      // ★「更多」不在 tabs 表里(它没有底栏格位,只从首屏那颗北斗进),
-      //   照原来那条 find 会落到兜底的 'App' —— 顶栏顶着 "App" 两个字。
-      : state.tab === 'more'
-      ? '更多'
-      : (tabs.find(([id]) => id === state.tab)?.[1] || 'App')));
-  const subtitle = mem ? mem.subtitle : {
-    home: '',
-    chat: `和 ${state.settings.assistantName} 单独说话。`,
-    group: `共享房间，提到 @${state.settings.agentMention} 会唤起 AI。`,
-    console: '查看运行事件、回复和调试日志。',
-    memory: '保存会被 AI 参考的长期记忆。',
-    settings: '调整名字、群聊触发和主题。',
-    more: '北斗上的功能位，空着的留给你自己加。',
-  }[state.tab];
-  const chatProfile = state.tab === 'chat' ? `
-    <div class="topbar-profile">
-      <span class="topbar-polaroid"><img src="${escAttr(protectedAssetUrl(state.settings.assistant_avatar || '/assets/stars/star-private-core.webp'))}" alt=""></span>
-      <span class="topbar-profile-copy">
-        <strong>${esc(state.settings.assistantName)}</strong>
-        <small>${esc(state.settings.assistant_signature || '今天也在这里')}</small>
-      </span>
-    </div>` : '';
+  const isChat = state.tab === 'chat' || state.tab === 'group';
+  const title = mem ? mem.title
+    : state.tab === 'chat' ? s.assistantName
+    : state.tab === 'group' ? s.groupName
+    : (PAGE_TITLES[state.tab] || s.appName);
+  const subtitle = mem ? mem.subtitle
+    : state.tab === 'chat' ? (s.assistant_signature || '')
+    : '';
+  const left = mem && mem.back
+    ? `<button type="button" class="topbar-icon-btn topbar-back" data-action="memory-tab" data-tab="home" aria-label="回记忆">${ICONS.back}</button>`
+    : `<button type="button" class="topbar-icon-btn topbar-menu-btn${state.navMenuOpen ? ' on' : ''}" data-action="toggle-nav-menu" aria-label="菜单" aria-expanded="${state.navMenuOpen}">${ICONS.menu}</button>`;
+  const right = isChat
+    ? `${renderChatSearchBtn(state.tab)}${state.tab === 'chat' ? renderFavFilterBtn('chat') : ''}${renderChatToolsMenu(state.tab)}`
+    : `<span class="topbar-glyph" aria-hidden="true">${isDaytime() ? ICONS.day : ICONS.night}</span>`;
   return `
-    <header class="topbar${mem ? ' topbar-paper' : ''}${state.tab === 'home' ? ' topbar-home' : ''}">
-      <div class="topbar-title">
-        ${state.tab === 'home' ? '' : `<button type="button" class="topbar-home-btn" data-action="tab" data-tab="home" aria-label="回首页" title="回首页"><span class="home-glyph-star" aria-hidden="true">✦</span><svg class="home-glyph-vane" viewBox="0 0 24 24" aria-hidden="true"><path d="m11.2 10.8-6.8-2 .9-2.9 6.2 4.3M13.2 11.2l2-6.8 2.9.9-4.3 6.2M12.8 13.2l6.8 2-.9 2.9-6.2-4.3M10.8 12.8l-2 6.8-2.9-.9 4.3-6.2"></path><circle cx="12" cy="12" r="1.45"></circle><path d="M10.4 13.3 9 21h6l-1.4-7.7"></path></svg></button>`}
-        ${mem && mem.back ? '<button type="button" class="topbar-back" data-action="memory-tab" data-tab="home" aria-label="回记忆">‹</button>' : ''}
-        <!-- ★ 顶栏那颗装饰球(orbMarkup)撤掉:它 aria-hidden、不可点、每一页都挂一个,
-             占掉标题左边一大块却不回答任何问题。留下的 ✦ 是**回首页键**(有 aria-label),
-             跟它长得像但不是一回事 —— 底栏是全局拆掉的,✦ 是每页唯一的回家路。 -->
-        ${chatProfile || `<div class="topbar-title-text"><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>`}
+    <header class="topbar${mem ? ' topbar-memory' : ''}">
+      <div class="topbar-side topbar-left">${left}</div>
+      <div class="topbar-title-text">
+        <h1>${esc(title)}</h1>
+        ${subtitle ? `<p>${esc(subtitle)}</p>` : ''}
       </div>
-      <div class="topbar-actions">
-        ${(state.tab === 'chat' || state.tab === 'group') ? renderChatSearchBtn(state.tab) : ''}
-        ${state.tab === 'chat' ? renderFavFilterBtn('chat') : ''}
-        ${(state.tab === 'chat' || state.tab === 'group') ? renderChatToolsMenu(state.tab) : ''}
-        <button type="button" class="theme-cycle-btn" data-action="cycle-theme" aria-label="更换主题" title="更换主题：奶油白 → 浮岛 → 星空 → 暖深色"><span class="theme-cycle-glyph" aria-hidden="true"></span></button>
-      </div>
+      <div class="topbar-side topbar-actions">${right}</div>
     </header>`;
+}
+
+function renderDock() {
+  // 「更多」是首屏的子页,底栏上把它算在「首页」那一格。
+  const current = state.tab === 'more' ? 'home' : (state.tab === 'group' ? 'chat' : state.tab);
+  return `<nav class="dock" aria-label="主导航">${DOCK.map(([id, label]) => `
+    <button type="button" class="dock-btn${current === id ? ' active' : ''}" data-action="tab" data-tab="${id}"${current === id ? ' aria-current="page"' : ''}>
+      <span class="dock-icon">${ICONS[id] || ''}</span><span class="dock-label">${esc(label)}</span>
+    </button>`).join('')}</nav>`;
+}
+
+function renderNavMenu() {
+  if (!state.navMenuOpen) return '';
+  return `<button type="button" class="nav-menu-backdrop" data-action="toggle-nav-menu" aria-label="关闭菜单"></button>
+    <nav class="nav-menu glass-card" aria-label="菜单">
+      <p class="meta-caps">${esc(state.settings.appName || 'Menu')}</p>
+      ${MENU.map(([id, label]) => `<button type="button" class="nav-menu-item${state.tab === id ? ' active' : ''}" data-action="tab" data-tab="${id}">
+        <span class="tile-icon">${ICONS[id] || ''}</span><span>${esc(label)}</span></button>`).join('')}
+    </nav>`;
 }
 
 
@@ -1693,18 +1658,6 @@ function streamStatusLabel() {
   return labels[state.streamStatus] || state.streamStatus || '待连接';
 }
 
-function navButton(id, label, short) {
-  const counts = {
-    chat: state.chat.length,
-    group: state.group.length,
-    console: state.events.length,
-    memory: state.memories.length,
-    settings: '',
-  };
-  const icon = ICONS[id] || '';
-  return `<button type="button" class="${state.tab === id ? 'active' : ''}" data-action="tab" data-tab="${id}" aria-label="${escAttr(label)}"><span class="nav-icon">${icon}</span><span class="nav-label">${esc(label)}</span><span class="nav-short">${esc(short || label)}</span><span class="count">${counts[id]}</span></button>`;
-}
-
 async function api(path, options = {}) {
   const init = {
     method: options.method || 'GET',
@@ -1731,7 +1684,6 @@ async function api(path, options = {}) {
 function applyBootstrap(data, options = {}) {
   state.settings = data.settings;
   state.themes = Array.isArray(data.themes) ? data.themes.filter(Boolean) : state.themes;
-  state.themeCycle = Array.isArray(data.theme_cycle) ? data.theme_cycle.filter(Boolean) : state.themeCycle;
   state.chat = data.chat || [];
   state.group = data.group || [];
   state.events = data.console || data.events || [];
@@ -1973,7 +1925,6 @@ function cacheBootstrap() {
       memories: state.memories,
       session: state.session,
       themes: state.themes,
-      theme_cycle: state.themeCycle,
       quota: state.quota,
       cached_at: new Date().toISOString(),
     }));
@@ -2241,13 +2192,12 @@ function scrollLists() {
 function applyTheme() {
   const t = state.settings && state.settings.theme;
   const allowed = Array.isArray(state.themes) ? state.themes : [];
-  const fallback = allowed.includes('dark') ? 'dark' : (allowed[0] || 'dark');
+  // 名单由服务端下发;bootstrap 回来之前名单是空的,这时保留服务端首帧注入的那个值。
+  const fallback = allowed[0] || document.body.dataset.theme || '';
   document.body.dataset.theme = allowed.includes(t) ? t : fallback;
   // ★ 把当前页也挂到 body 上:样式要「只在某一页生效」时,总得有个抓手。
   //   之前没有,于是想给私聊单独定规矩就只能改模板 —— 而模板是各页共用的。
   document.body.dataset.tab = state.tab || 'chat';
-  // 这里不水合:applyTheme 是 render() 开头调的,那会儿 root 还是上一帧的 DOM。
-  // 水合统一放在 render() 结尾(DOM 已就位),切主题也是走 render,不会漏。
 }
 
 

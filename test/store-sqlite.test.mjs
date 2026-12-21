@@ -21,7 +21,7 @@ const SEED = {
   //   读侧保险带把它抬到 2 之后,这条往返断言才炸出来。保险带是对的,种子是错的。
   counters: { message: 9, memory: 5, console: 3, document: 2, sticker: 2 },
   session: { current_id: 'session-abc', forge_count: 2 },
-  settings: { appName: 'CC', userName: '我', assistantName: 'AI', theme: 'starry', companion_since: '2026-03-16' },
+  settings: { appName: 'CC', userName: '我', assistantName: 'AI', theme: 'mist', companion_since: '2026-03-16' },
   context_anchor: { chat: 3, group: 0 },
   memory_extract_cursor: { chat: 2, group: 0 },
   chat_messages: [

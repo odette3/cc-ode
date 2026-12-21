@@ -38,12 +38,12 @@ const waitForServer = async (base) => {
   throw new Error('test server did not start');
 };
 
-test('浏览器启动后应用 bootstrap 中保存的 light 主题', {
+test('浏览器启动后:存着已退役的旧主题,也落到默认的 mist', {
   skip: (!BROWSER || !puppeteer) && '需要 CHROME_PATH 和 PUPPETEER_ENTRY',
 }, async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'theme-bootstrap-data-'));
   fs.writeFileSync(path.join(dataDir, 'app-data.json'), JSON.stringify({
-    settings: { theme: 'light' },
+    settings: { theme: 'light' },   // 已退役:服务端应把它收敛成 DEFAULT_THEME
     chat_messages: [], group_messages: [], console_events: [], memories: [], documents: [], stickers: [],
   }));
   const port = await freePort();
@@ -66,13 +66,13 @@ test('浏览器启动后应用 bootstrap 中保存的 light 主题', {
     await page.setBypassServiceWorker(true);
     await page.goto(`${base}/?theme-bootstrap-test=1`, { waitUntil: 'networkidle2' });
     await page.waitForFunction(
-      () => document.body.dataset.theme === 'light' && Boolean(document.querySelector('.home-view')),
+      () => document.body.dataset.theme === 'mist' && Boolean(document.querySelector('.home-view')),
       { timeout: 5000 },
     );
     assert.deepEqual(await page.evaluate(() => ({
       theme: document.body.dataset.theme,
       rendered: Boolean(document.querySelector('.home-view')),
-    })), { theme: 'light', rendered: true });
+    })), { theme: 'mist', rendered: true });
   } finally {
     if (browser) await browser.close();
     if (server.exitCode == null && server.signalCode == null) {
