@@ -82,11 +82,13 @@ test('旧主题的模块和素材都删干净了,也没有代码再引用它们'
   const gone = ['starry', 'luopan', 'luopan-home', 'orrery', 'orrery-home', 'orbit-controller', 'river', 'isles'];
   for (const m of gone) assert.ok(!fs.existsSync(path.join(REPO, 'public', 'js', `${m}.js`)), `js/${m}.js 还在`);
   assert.ok(!fs.existsSync(path.join(REPO, 'public', 'js', 'actions', 'theme.js')), '换主题按钮的 action 还在');
-  assert.ok(!fs.existsSync(path.join(REPO, 'public', 'assets')), 'public/assets/(旧主题素材)还在');
+  // public/assets/ 现在只放一张壁纸(移植来的那张);旧主题的素材一张都不该回来。
+  const assets = fs.existsSync(path.join(REPO, 'public', 'assets')) ? fs.readdirSync(path.join(REPO, 'public', 'assets')) : [];
+  assert.deepEqual(assets, ['ib-wallpaper.jpg'], `public/assets/ 里多了别的东西:${assets.join(' ')}`);
   const files = ['app.js', 'sw.js', 'styles.css', 'index.html', ...fs.readdirSync(path.join(REPO, 'public', 'js')).map((f) => `js/${f}`)];
   for (const f of files) {
     const text = fs.readFileSync(path.join(REPO, 'public', f), 'utf8');
-    assert.doesNotMatch(text, /\/assets\//, `public/${f} 还在引用 /assets/ 下的旧素材`);
+    assert.doesNotMatch(text.replace(/assets\/ib-wallpaper\.jpg/g, ''), /assets\//, `public/${f} 还在引用 assets/ 下的旧素材`);
     for (const m of gone) assert.ok(!text.includes(`/${m}.js'`), `public/${f} 还在 import ${m}.js`);
   }
 });
@@ -95,6 +97,7 @@ test('样式表和 Service Worker 引用的本地静态文件都真实存在', (
   const css = fs.readFileSync(path.join(REPO, 'public', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const urls = [...css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map((m) => m[1]).filter((u) => !/^(?:data:|https?:|#)/.test(u));
   assert.ok(urls.some((u) => u.includes('fonts/')), 'styles.css 应当引用自托管字体');
+  assert.ok(urls.includes('assets/ib-wallpaper.jpg'), 'styles.css 应当引用壁纸');
   for (const u of urls) assert.ok(fs.existsSync(path.join(REPO, 'public', u.replace(/^\//, ''))), `styles.css 引用的 ${u} 不存在`);
 
   const sw = fs.readFileSync(path.join(REPO, 'public', 'sw.js'), 'utf8');

@@ -236,7 +236,7 @@ export async function migrate({ storePath, dbPath, write = false, allowRepairs =
     //   只有 AUTOINCREMENT 才记得住,但那要改主键语义。)
     //   所以最省事也最准的做法就是:counters 原样存进 kv,发号权仍归它。
     const putKv = db.prepare('INSERT INTO kv (key, value) VALUES (?, ?)');
-    for (const key of ['settings', 'session', 'context_anchor', 'memory_extract_cursor', 'counters']) {
+    for (const key of ['settings', 'session', 'context_anchor', 'memory_extract_cursor', 'counters', 'space']) {
       if (raw[key] !== undefined) putKv.run(key, JSON.stringify(raw[key]));
     }
 

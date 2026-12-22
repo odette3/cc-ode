@@ -1,6 +1,6 @@
 # CC Companion App
 
-面向手机使用的自托管 AI Companion Web App。提供私聊、群聊、记忆、资料、配置、控制台，界面为雾蓝磨砂玻璃风格；应用数据保存在运行主机本地，可连接 OpenAI 兼容 API、Claude Code Bridge 或 DSH。
+面向手机使用的自托管 AI Companion Web App。提供私聊、群聊、记忆、资料、配置、控制台，界面为浅雾蓝透明玻璃风格（视觉移植自 InternalBeyond-Mobile）；应用数据保存在运行主机本地，可连接 OpenAI 兼容 API、Claude Code Bridge 或 DSH。
 
 [![CI](https://github.com/tjing9430/cc-companion-app/actions/workflows/ci.yml/badge.svg)](https://github.com/tjing9430/cc-companion-app/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -21,7 +21,9 @@ English: [README.en.md](README.en.md)
 - 在前端查看及编辑受控范围内的 Hook、Skill、Markdown 和配置文件。
 - Codex CLI 风格控制台、实时事件流、工具调用与文件改动差异。
 - OpenAI 兼容 API、Claude Code Bridge 和 DSH 的正文及推理流式显示。
-- 雾蓝磨砂玻璃界面（悬浮顶栏与底栏、四列图标首页、衬线标题与大号时钟）和移动端 PWA。
+- 浅雾蓝透明玻璃界面（悬浮顶栏与五格底栏、白色浮雕图标首页、大号时钟）和移动端 PWA。
+- 首页黑胶音乐组件：从本机选歌，播放/暂停、切歌、循环、拖动进度，切换页面不断；歌曲只存在当前设备的浏览器里。
+- Space 个人主页：封面、头像、昵称、简介、作品集、自定义文字，以及图文动态的发布、浏览和删除；头像与昵称和私聊、设置共用同一份。
 - JSON 或 SQLite 本地存储，支持本机、局域网和 HTTPS 反向代理部署。
 
 ## 环境要求
@@ -195,7 +197,8 @@ data/                     本地运行数据，不进入 Git
 
 - [CyberSealNull/CcCompanion](https://github.com/CyberSealNull/CcCompanion)
 - [DasterProkio/awesome-ai-companion](https://github.com/DasterProkio/awesome-ai-companion)
-- [Ma Shan Zheng 马善政楷体](https://github.com/googlefonts/mashanzheng)，SIL Open Font License 1.1
+- [Sui-IB/InternalBeyond-Mobile](https://github.com/Sui-IB/InternalBeyond-Mobile)：界面视觉（配色、字体、图标、壁纸、黑胶播放器与 Space 名片版式）移植自该项目，© 2025-2026 Sui，PolyForm Noncommercial 1.0.0 / CC BY-NC-SA 4.0
+- [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant) 与 [Raleway](https://github.com/impallari/Raleway)，SIL Open Font License 1.1
 
 ## 商标
 
@@ -203,4 +206,6 @@ data/                     本地运行数据，不进入 Git
 
 ## License
 
-[MIT](LICENSE)
+本仓库自己的代码以 [MIT](LICENSE) 许可发布。
+
+界面视觉移植自 InternalBeyond-Mobile 的部分（壁纸、图标、样式层、黑胶播放器与 Space 版式、图标自适应算法）**不在 MIT 范围内**，继续遵循原项目的 PolyForm Noncommercial 1.0.0 与 CC BY-NC-SA 4.0，**仅限非商业使用**。具体范围、版权声明与许可全文见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

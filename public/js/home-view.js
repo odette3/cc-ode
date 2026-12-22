@@ -1,18 +1,21 @@
-// 首屏(雾蓝主题):日期 + 大时钟,下面一排功能方块,再往下两张小卡 ——
-// 「一起多少天」和「最近的记忆」。
+// 首屏:日期 + 大时钟,下面一排四个 App,最底下一行等高组件 ——
+// 左边黑胶音乐(js/music.js),右边纪念日方块。
+// 版式、字号和图标工艺移植自 InternalBeyond-Mobile(见 THIRD-PARTY-NOTICES.md)。
 //
 // ★ 这一页只读 state,不碰 DOM。时钟每秒走一格靠 tickHomeClock():
 //   壳(app.js)开一个定时器调它,它只改两段文字,不触发整页重绘 ——
 //   整页 render() 会重建输入框、打断滚动,为了一个秒针不值得。
-// ★ 两张小卡用的都是**已有的真数据**(companion_since / memories),
-//   没有就如实说没有,不摆样子货。
-import { esc, escAttr, daysTogether, monogram, pad2, formatDateTime } from './util.js';
-import { state, ICONS, protectedAssetUrl } from './state.js';
+// ★ 纪念日方块用的是**已有的真数据**(设置里的 companion_since),
+//   没填就如实留一道横线,不摆一个假数字。
+import { esc, daysTogether, pad2 } from './util.js';
+import { state, ICONS } from './state.js';
+import { renderMusicWidget, renderMusicList } from './music.js';
 
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 const WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 
-// 首屏方块。★ 想在首屏加一个入口,在这里加一行 —— 四列网格会自己换行。
+// 首屏的 App。★ 想在首屏加一个入口,在这里加一行 —— 四列网格会自己换行,
+//   图标大小由 fitHomeGrid() 按可用高度重新算。
 const TILES = [
   { tab: 'chat',     label: '私聊',   icon: 'chat' },
   { tab: 'memory',   label: '记忆库', icon: 'memory' },
@@ -22,6 +25,11 @@ const TILES = [
 
 function homeDateLabel(d = new Date()) {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} / ${WEEKDAYS[d.getDay()]}`;
+}
+
+// 日期行分成两段,中间那道斜线由样式画(半透明、往里收一点),不是一个字符。
+function homeDateHtml(d = new Date()) {
+  return `<span>${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}</span><i aria-hidden="true"></i><span>${WEEKDAYS[d.getDay()]}</span>`;
 }
 
 function clockText(d = new Date()) {
@@ -38,62 +46,76 @@ function isDaytime(d = new Date()) {
 function tickHomeClock(root = globalThis.document) {
   if (!root) return;
   const now = new Date();
-  const clock = root.querySelector('[data-home-clock]');
-  if (clock && clock.textContent !== clockText(now)) clock.textContent = clockText(now);
+  // 时钟是叠着的两层字(上面渐变字面、下面一层只出投影),两层要一起改。
+  for (const clock of root.querySelectorAll('[data-home-clock]')) {
+    if (clock.textContent !== clockText(now)) clock.textContent = clockText(now);
+  }
   const date = root.querySelector('[data-home-date]');
-  if (date && date.textContent !== homeDateLabel(now)) date.textContent = homeDateLabel(now);
+  if (date && date.dataset.label !== homeDateLabel(now)) {
+    date.dataset.label = homeDateLabel(now);
+    date.innerHTML = homeDateHtml(now);
+  }
 }
 
-function monoBadge(name, avatar, cls) {
-  // 有头像就用头像;没有就是衬线首字母圆片(参考图里的「S」「IB」)。
-  // 图挂了(比如口令过期 401)就摘掉 img,露出底下的首字母 —— 不留碎图标。
-  const letter = esc(monogram(name));
-  if (!avatar) return `<span class="mono ${cls}">${letter}</span>`;
-  return `<span class="mono ${cls} has-img">${letter}<img src="${escAttr(protectedAssetUrl(avatar))}" alt="" onerror="this.remove();this.parentNode&&this.parentNode.classList.remove('has-img')"></span>`;
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+// 图标行的自适应尺寸。移植自 InternalBeyond-Mobile 桌面网格的算法(_dkOsFlow),
+// 去掉了那边的分页和拖拽,留下「按格宽和可用高度定行高」这一段:
+//   格宽      cellW = (网格内宽 - 列距×3) / 4
+//   行距      rg    = round(clamp(cellW × 0.11, 8, 12))
+//   理想行高  ROW   = clamp(round(cellW × 0.92), 76, 86),半行 U0 = (ROW - rg) / 2
+//   可用高度里放得下的半行数  R  = max(需要的半行数, floor((avail + rg) / (U0 + rg)))
+//   把可用高度均分给这些半行  uH = max(16, floor((avail - rg × (R - 1)) / R))
+//   行高      --dk-row = 2 × uH + rg
+// 样式里图标底座 = clamp(38px, 行高 - 28px, 53px),图案 = 底座 × 43%,圆角 = 底座 × 32%。
+function homeGridMetrics({ gridWidth, available, rows = 1, columnGap = 9 }) {
+  const cellW = (gridWidth - columnGap * 3) / 4;
+  const rg = Math.round(clamp(cellW * 0.11, 8, 12));
+  const ideal = clamp(Math.round(cellW * 0.92), 76, 86);
+  const u0 = (ideal - rg) / 2;
+  if (!Number.isFinite(available) || available <= 0) return { row: ideal, rg, icon: clamp(ideal - 28, 38, 53) };
+  const units = Math.max(rows * 2, Math.floor((available + rg) / (u0 + rg)));
+  const uH = Math.max(16, Math.floor((available - rg * (units - 1)) / units));
+  const row = 2 * uH + rg;
+  return { row, rg, icon: clamp(row - 28, 38, 53) };
 }
 
-function renderCompanionCard(s) {
+// 壳在每次重绘和窗口变尺寸之后调。量不到(页面不在首屏、或者不在浏览器里)就什么都不做,
+// 样式里有同一套数的回落值(--dk-row:84px)。
+function fitHomeGrid(root = globalThis.document) {
+  if (!root || typeof root.querySelector !== 'function') return null;
+  const view = root.querySelector('.home-view');
+  const grid = view && view.querySelector('.sb-desk');
+  if (!grid || typeof grid.getBoundingClientRect !== 'function') return null;
+  const style = globalThis.getComputedStyle ? globalThis.getComputedStyle(grid) : null;
+  const padX = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) : 8;
+  const padY = style ? parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) : 6;
+  const rows = Math.max(1, Math.ceil(grid.children.length / 4));
+  const widgets = view.querySelector('.home-widgets');
+  const gridTop = grid.getBoundingClientRect().top;
+  const limit = widgets ? widgets.getBoundingClientRect().top : view.getBoundingClientRect().bottom;
+  const metrics = homeGridMetrics({
+    gridWidth: grid.clientWidth - padX,
+    // 组件行钉在底部;图标和它之间至少留 12px。
+    available: limit - gridTop - padY - 12,
+    rows,
+  });
+  view.style.setProperty('--dk-row', `${metrics.row}px`);
+  view.style.setProperty('--dk-rg', `${metrics.rg}px`);
+  return metrics;
+}
+
+
+// 纪念日方块:只有两行居中的字 —— 「A & B」和「N Days」。数据就是设置里的 companion_since。
+function renderAnniversary(s) {
   const days = daysTogether(s.companion_since);
-  const user = s.userName && s.userName !== '你' ? s.userName : '你';
+  const user = s.userName || '你';
   const ai = s.assistantName || 'AI';
   return `
-    <section class="glass-card companion-card" aria-label="陪伴">
-      <div class="cc-pair">
-        ${monoBadge(user, s.user_avatar, 'mono-user')}
-        <span class="cc-link" aria-hidden="true"><i></i>${ICONS.heart}<i></i></span>
-        ${monoBadge(ai, s.assistant_avatar, 'mono-ai')}
-      </div>
-      <div class="cc-names"><span>${esc(user)}</span><em>&amp;</em><span>${esc(ai)}</span></div>
-      <div class="meta-caps">Together for</div>
-      ${days
-        ? `<div class="cc-days"><b>${days}</b><i>${days === 1 ? 'Day' : 'Days'}</i></div>`
-        : `<div class="cc-days cc-days-empty"><span class="cc-dash" aria-hidden="true"></span><i>Days</i></div>
-           <button type="button" class="cc-norecord" data-action="tab" data-tab="settings">No record yet</button>`}
-    </section>`;
-}
-
-function renderRecentCard() {
-  const now = new Date();
-  const all = Array.isArray(state.memories) ? state.memories : [];
-  // 最近三条,按写入时间倒序。置顶的不插队 —— 这张卡回答的是「最近记了什么」。
-  const recent = [...all]
-    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
-    .slice(0, 3);
-  return `
-    <section class="glass-card recent-card" aria-label="最近的记忆">
-      <header class="rc-head">
-        <span class="rc-date"><b>${now.getDate()}</b><small>${MONTHS[now.getMonth()].slice(0, 3)}</small></span>
-        <span class="rc-title"><strong>Memories</strong><small>${esc(WEEKDAYS[now.getDay()].charAt(0) + WEEKDAYS[now.getDay()].slice(1).toLowerCase())} · ${now.getFullYear()}</small></span>
-        <button type="button" class="round-btn" data-action="tab" data-tab="memory" aria-label="打开记忆库">${ICONS.more}</button>
-      </header>
-      ${recent.length
-        ? `<ul class="rc-list">${recent.map((m) => `
-          <li><button type="button" data-action="open-memory-reader" data-id="${escAttr(String(m.id))}">
-            <i class="gold-dot" aria-hidden="true"></i>
-            <span class="rc-item"><b>${esc(m.title || String(m.content || '').slice(0, 24) || '无题')}</b><small>${esc(formatDateTime(m.updated_at || m.created_at))}</small></span>
-          </button></li>`).join('')}</ul>`
-        : '<p class="rc-empty">还没有记忆 —— 聊着聊着就会有了。</p>'}
-    </section>`;
+    <button type="button" class="wgt anniv-w" data-action="tab" data-tab="settings" aria-label="${esc(user)} 和 ${esc(ai)}${days ? `,第 ${days} 天` : ',还没有记下纪念日'}">
+      <span class="anniv-names"><span>${esc(user)}</span><em>&amp;</em><span>${esc(ai)}</span></span>
+      <span class="anniv-days">${days ? `<b>${days}</b> ${days === 1 ? 'Day' : 'Days'}` : '<b aria-hidden="true">—</b> Days'}</span>
+    </button>`;
 }
 
 function renderHome() {
@@ -101,20 +123,23 @@ function renderHome() {
   const now = new Date();
   return `
     <div class="home-view">
-      <header class="home-clock-block">
-        <p class="meta-caps home-date" data-home-date>${esc(homeDateLabel(now))}</p>
-        <p class="home-clock" data-home-clock>${clockText(now)}</p>
+      <header class="sbh">
+        <p class="sbh-date" data-home-date data-label="${esc(homeDateLabel(now))}">${homeDateHtml(now)}</p>
+        <p class="tp-time"><span class="tp-face" data-home-clock>${clockText(now)}</span><span class="tp-sh" data-home-clock aria-hidden="true">${clockText(now)}</span></p>
       </header>
-      <ul class="tile-grid" aria-label="功能">
+      <ul class="sb-desk" aria-label="应用">
         ${TILES.map((t) => `
-          <li><button type="button" class="tile" data-action="tab" data-tab="${t.tab}">
-            <span class="tile-icon">${ICONS[t.icon] || ''}</span>
-            <span class="tile-label">${esc(t.label)}</span>
+          <li><button type="button" class="sb-app" data-action="tab" data-tab="${t.tab}">
+            <span class="sb-ic">${ICONS[t.icon] || ''}</span>
+            <span class="sb-t">${esc(t.label)}</span>
           </button></li>`).join('')}
       </ul>
-      ${renderCompanionCard(s)}
-      ${renderRecentCard()}
-    </div>`;
+      <div class="home-widgets">
+        ${renderMusicWidget()}
+        ${renderAnniversary(s)}
+      </div>
+    </div>
+    ${renderMusicList()}`;
 }
 
-export { renderHome, tickHomeClock, homeDateLabel, clockText, isDaytime, TILES };
+export { renderHome, tickHomeClock, fitHomeGrid, homeGridMetrics, homeDateLabel, clockText, isDaytime, TILES };

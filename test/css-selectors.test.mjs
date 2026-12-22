@@ -27,11 +27,15 @@ const CSS = RAW_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
 // 每一条都对应「没了就有一整块界面变成裸 HTML」的地方。
 // 加新界面时把它的根选择器加进来 —— 这份清单的价值全在于它被维护。
 const REQUIRED = [
-  // 雾蓝主题的骨架:玻璃卡片 + 悬浮顶栏/底栏 + 首页时钟和图标网格
-  '.glass-card', '.meta-caps', '.gold-dot', '.tile-icon', '.round-btn',
+  // 骨架:透明玻璃卡片 + 悬浮顶栏/底栏 + 首页时钟、图标网格和底部组件行
+  '.glass-card', '.glass', '.wgt', '.card', '.sec-label', '.meta-caps', '.tile-icon', '.sb-ic', '.round-btn', '.btn',
   '.topbar', '.dock', '.dock-btn', '.nav-menu',
-  '.home-view', '.home-date', '.home-clock', '.tile-grid', '.tile',
-  '.companion-card', '.recent-card', '.mem-stacks', '.mem-stack', '.more-view', '.more-card',
+  '.home-view', '.sbh-date', '.tp-time', '.tp-sh', '.sb-desk', '.sb-app', '.tile-grid', '.tile',
+  '.home-widgets', '.player-w', '.pw-vinyl', '.pw-bar', '.pw-btn', '.anniv-w',
+  '.mem-stacks', '.mem-stack', '.more-view', '.more-card',
+  // Space:名片、发帖框、时间线、编辑页
+  '.space-view', '.pf-card', '.pf-cover', '.pf-avatar', '.pf-gallery', '.pf-custom',
+  '.bx-compose', '.bx-feed', '.bx-post', '.bx-imgs', '.sub', '.zone', '.gal-grid',
   // 各页面的根
   '.composer', '.bubble', '.message-list',
   '.cv-strip', '.console-view', '.memory-view', '.chat-view', '.term-view',
@@ -70,7 +74,7 @@ test('row-reverse 下不许再写 justify-content:flex-end —— 它俩会互�
 });
 
 test('悬浮底栏:固定在底部、躲开 home indicator', () => {
-  // 雾蓝主题把底栏请回来了,但形态变成**悬浮胶囊**:position:fixed,离底边留一截。
+  // 底栏是**悬浮胶囊**:position:fixed,离底边留一截。
   // ★ env() 在无头浏览器里恒等于 0,截图验不出来 —— 只能在这里钉住。
   const dock = ruleFor('.dock');
   assert.match(dock, /position:\s*fixed/, '.dock 必须是 fixed 悬浮');
@@ -81,25 +85,74 @@ test('悬浮底栏:固定在底部、躲开 home indicator', () => {
   assert.match(space[1], /env\(safe-area-inset-bottom\)/, '--dock-space 要包含底部安全区');
 });
 
-test('给底栏让位只在 .content 一处,而且排在所有 padding 简写之后', () => {
-  // 藏元素和撤空间是两件事,反过来,**加元素和留空间也是两件事**。
-  // 上一次栽在 .main 上留了 58px 没撤;这次只许 .content 一处留,.main 不再插手 —— 两处都留就是双倍空白。
-  const mainPads = [...CSS.matchAll(/\.main\{[^}]*padding-bottom:\s*([^;}]+)/g)].map((m) => m[1].trim());
-  const reserving = mainPads.filter((v) => !/^0$/.test(v));
-  assert.deepEqual(reserving, [], `.main 不该再给底栏留位置:${reserving.join(' / ')}`);
-
-  // ★ 前面那些 `padding: A B C` 简写会把 padding-bottom 一并重置 ——
-  //   所以「最后一条裸 .content 的 padding 简写」必须带着 --dock-space。
-  const shorthands = [...CSS.matchAll(/(^|[\n}])\.content\{[^}]*?padding:\s*([^;}]+)/g)].map((m) => m[2].trim());
-  assert.ok(shorthands.length, '找不到 .content 的 padding');
-  assert.match(shorthands.at(-1), /var\(--dock-space\)/,
-    `最后一条 .content padding 是「${shorthands.at(-1)}」,没给悬浮底栏让位,底部内容会被盖住`);
+test('给底栏让位只在 .main 一处:内容不从透明底栏下面穿过', () => {
+  // 藏元素和撤空间是两件事,反过来,**加元素和留空间也是两件事**。两处都留就是双倍空白。
+  // ★ 让位的地方从 .content 挪到了 .main:底栏现在是不带模糊的透明玻璃,
+  //   内容要是还从它底下滚过去,字会直接穿出来。把这一段留在滚动区**外面**,就没有东西会到它下面。
+  const mainPads = [...CSS.matchAll(/(^|[\n}])\.main\{[^}]*padding-bottom:\s*([^;}]+)/g)].map((m) => m[2].trim());
+  assert.ok(mainPads.length, '找不到 .main 的 padding-bottom');
+  assert.match(mainPads.at(-1), /var\(--dock-space\)/,
+    `最后一条 .main 的 padding-bottom 是「${mainPads.at(-1)}」,没给悬浮底栏让位`);
+  const contentRules = [...CSS.matchAll(/\.content\{([^}]*)\}/g)].map((m) => m[1]);
+  assert.ok(contentRules.length, '找不到 .content');
+  for (const body of contentRules) {
+    assert.doesNotMatch(body, /--dock-space/, '.content 不该再留一份底栏的位置(.main 已经留了)');
+  }
 });
 
-test('键盘弹起时底栏让开,内容的底部留白也跟着收', () => {
+test('键盘弹起时底栏让开,给它留的那段空白也跟着收', () => {
   // 手机上输入框聚焦 = 软键盘弹起,悬浮底栏会被顶到输入框上面,挡住正在打的字。
-  assert.match(CSS, /body:has\(\.composer-bar textarea:focus\) \.dock\{display:none\}/,
-    '输入时底栏没有让开');
-  assert.match(CSS, /body:has\(\.composer-bar textarea:focus\) \.content\{padding-bottom:[^}]*env\(safe-area-inset-bottom\)/,
-    '底栏让开后 .content 还留着 --dock-space 那么高的空白(或者丢了安全区)');
+  // 聊天输入栏和 Space 的发帖框都要管。
+  for (const box of ['.composer-bar', '.bx-compose']) {
+    const sel = `body:has(${box} textarea:focus)`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(CSS, new RegExp(`${sel} \\.dock\\{display:none\\}`), `${box} 输入时底栏没有让开`);
+    assert.match(CSS, new RegExp(`${sel} \\.main\\{padding-bottom:[^}]*env\\(safe-area-inset-bottom\\)`),
+      `${box} 输入时 .main 还留着 --dock-space 那么高的空白(或者丢了安全区)`);
+  }
+});
+
+test('材质:白色底层 0.09、不做磨砂模糊;气泡和图标底座用定稿的透明度', () => {
+  // 这套视觉和参考原版唯一的材质差别。数值是定稿,改动要有意为之。
+  assert.match(CSS, /--glass:rgba\(255,255,255,0\.09\)/, '卡片/顶栏/底栏/输入栏的白色底层应为 0.09');
+  // 同一个选择器在基础层和主题层各有一条,后写的那条才是生效的。
+  const lastRule = (sel) => {
+    const i = CSS.lastIndexOf(`\n${sel}{`);
+    return i < 0 ? '' : CSS.slice(i, CSS.indexOf('}', i));
+  };
+  for (const sel of ['.topbar', '.dock', '.composer-bar', '.pf-card', '.bx-feed']) {
+    assert.match(lastRule(sel), /background:var\(--glass\)/, `${sel} 没用 --glass 这层底`);
+  }
+  const bubbles = [...CSS.matchAll(/(^|[\n}])(\.message-row\.me )?\.bubble\{([^}]*)\}/g)];
+  const them = bubbles.filter((m) => !m[2]).at(-1);
+  const me = bubbles.filter((m) => m[2]).at(-1);
+  assert.match(them[3], /background:rgba\(245,250,255,0\.09\)/, '对方气泡应为 0.09');
+  assert.match(me[3], /background:rgba\(102,150,226,0\.06\)/, '自己气泡应为 0.06');
+  assert.match(CSS, /\.sb-ic,\s*\.tile-icon\{[^}]*linear-gradient\(160deg,rgba\(255,255,255,0\.15\),rgba\(255,255,255,0\.06\)\)/,
+    '图标底座应为 0.15→0.06 的渐变');
+  // 没有任何一条规则还在做模糊。
+  const blurs = [...CSS.matchAll(/backdrop-filter:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => v !== 'none' && !v.startsWith('var(--glass-filter'));
+  assert.deepEqual(blurs, [], `还有规则在做磨砂模糊:${blurs.join(' / ')}`);
+  assert.match(CSS, /--glass-filter:none/, '--glass-filter 应为 none');
+});
+
+test('图标工艺:底座 38–53px 自适应,图案 43%,圆角 32%', () => {
+  assert.match(CSS, /--dk-ic:clamp\(38px,calc\(var\(--dk-row\) - 28px\),53px\)/, '底座尺寸的 clamp 丢了');
+  const base = /\.sb-ic,\s*\.tile-icon\{([^}]*)\}/.exec(CSS);
+  assert.ok(base, '找不到图标底座');
+  assert.match(base[1], /border-radius:calc\(var\(--ic\)\*\.32\)/, '圆角应为底座的 32%');
+  const glyph = /\.sb-ic svg,\s*\.tile-icon svg\{([^}]*)\}/.exec(CSS);
+  assert.ok(glyph, '找不到图标图案');
+  assert.match(glyph[1], /width:calc\(var\(--ic\)\*\.43\)/, '图案应为底座的 43%');
+  assert.match(glyph[1], /stroke:#fff/, '图案应为白线');
+  assert.match(glyph[1], /drop-shadow/, '图案的浮雕投影丢了');
+});
+
+test('首屏:时钟到 App 行 44px;组件行间距 11px,纪念日是 clamp(112px,31vw,126px) 的正方形', () => {
+  assert.match(CSS, /\.home-view \.sb-desk\{margin-top:44px\}/, '时钟与 App 行的间距应为 44px');
+  const row = ruleFor('.home-widgets');
+  assert.match(row, /--wg:clamp\(112px,31vw,126px\)/, '纪念日方块的边长不对');
+  assert.match(row, /gap:11px/, '两个组件的间距应为 11px');
+  assert.match(ruleFor('.home-widgets > .wgt'), /height:var\(--wg\)/, '两个组件应等高');
+  assert.match(ruleFor('.anniv-w'), /width:var\(--wg\)/, '纪念日应为正方形');
+  assert.match(ruleFor('.player-w'), /flex:1/, '音乐组件应吃掉剩余宽度');
 });

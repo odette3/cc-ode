@@ -14,7 +14,9 @@ import {
   memoryMood,
 } from './js/util.js';
 import { renderMarkdown, mdInline, mdSafeUrl } from './js/markdown.js';
-import { renderHome, tickHomeClock, isDaytime } from './js/home-view.js';
+import { renderHome, tickHomeClock, fitHomeGrid, isDaytime } from './js/home-view.js';
+import { renderSpace } from './js/space-view.js';
+import { initMusic, musicAction, syncMusicWidget } from './js/music.js';
 import { renderMore, loadSwVersion } from './js/more-view.js';
 import {
   CONSOLE_COMMANDS,
@@ -49,14 +51,15 @@ let fallbackTimer = null;
 // ★「更多」不在底栏上 —— 它从首屏方块和顶栏菜单进,在底栏上算作「首页」的一部分。
 const DOCK = [
   ['home',     '首页'],
+  ['space',    'Space'],
   ['chat',     '私聊'],
   ['memory',   '记忆'],
   ['settings', '设置'],
 ];
-// 顶栏左侧菜单里的去处 = 底栏四格 + 更多。
-const MENU = [...DOCK.slice(0, 2), ['memory', '记忆库'], DOCK[3], ['more', '更多']];
+// 顶栏左侧菜单里的去处 = 底栏五格 + 更多。
+const MENU = [...DOCK.slice(0, 3), ['memory', '记忆库'], DOCK[4], ['more', '更多']];
 // 顶栏中间的宽字距标题。
-const PAGE_TITLES = { home: 'Home', settings: 'Settings', more: 'More' };
+const PAGE_TITLES = { home: 'Home', space: 'Space', settings: 'Settings', more: 'More' };
 
 boot();
 
@@ -69,6 +72,10 @@ async function boot() {
   registerServiceWorker();
   // 首屏时钟每秒走一格:只改两段文字,不整页重绘(见 home-view.js 的 tickHomeClock)。
   setInterval(() => { if (state.tab === 'home') tickHomeClock(document); }, 1000);
+  // 首屏图标行的尺寸跟着视口走(home-view.js 的 fitHomeGrid);转屏、键盘收起都会改可用高度。
+  window.addEventListener('resize', () => { if (state.tab === 'home') fitHomeGrid(document); });
+  // 音乐播放器住在模块里(不在 #app 里),切页不断。状态变了只重画首屏。
+  initMusic(() => { if (state.settings && state.tab === 'home') render(); });
   await loadBootstrap();
   connectStream();
 }
@@ -111,8 +118,15 @@ function bindEvents() {
       render();
       return;
     }
+    if (musicAction(name, action.dataset)) return;
+    if (name.startsWith('space-')) {
+      await handleSpaceAction(name, action).catch(handleBackgroundError);
+      return;
+    }
     if (name === 'tab') {
       state.tab = action.dataset.tab || 'chat';
+      state.spaceEditing = false;
+      state.spaceMenu = null;
       if (state.tab === 'group' || state.tab === 'console') state.tab = 'chat';
       state.navMenuOpen = false;
       render();
@@ -162,6 +176,7 @@ function bindEvents() {
       return;
     }
     if (name === 'pick-avatar' || name === 'clear-avatar') {
+      captureSpaceForm();
       const field = action.dataset.field === 'assistant_avatar' ? 'assistant_avatar' : 'user_avatar';
       let url = '';
       if (name === 'pick-avatar') {
@@ -674,6 +689,8 @@ function bindEvents() {
     if (form.dataset.configFileForm) await submitConfigFile(form);
     if (form.dataset.settingsForm) await submitSettings(form);
     if (form.dataset.authForm) await submitAuth(form);
+    if (form.dataset.form === 'space-post') await submitSpacePost().catch(handleBackgroundError);
+    if (form.dataset.form === 'space-profile') await submitSpaceProfile(form).catch(handleBackgroundError);
   });
 
   document.addEventListener('change', async (event) => {
@@ -734,6 +751,12 @@ function bindEvents() {
       const value = node.closest('.session-limit-row')?.querySelector('[data-session-limit-value]');
       if (value) value.textContent = `${node.value}K`;
     }
+    // Space:发帖草稿和编辑页的字都记进 state —— 整页重绘(SSE 来消息、上传完成)时不丢。
+    if (node && node.matches && node.matches('[data-space-draft]')) {
+      state.spaceDraft = { ...(state.spaceDraft || { images: [] }), text: node.value };
+      autosizeTextarea(node);
+    }
+    if (node && node.closest && node.closest('#space-profile-form')) captureSpaceForm();
     if (node && node.tagName === 'TEXTAREA' && node.closest && node.closest('.composer-bar')) {
       autosizeTextarea(node);
       const form = node.closest('form');
@@ -818,7 +841,7 @@ async function loadBootstrap() {
 async function refreshCurrent() {
   if (!state.settings) return;
   try {
-    if (state.tab === 'home') await loadMemories();
+    if (state.tab === 'space') await loadSpace();
     if (state.tab === 'chat') await loadMessages('chat');
     else if (state.tab === 'group') await loadMessages('group');
     // ★ 终端档那条状态行要额度数据,而额度原来只在设置页拉。
@@ -1037,6 +1060,144 @@ async function submitSettings(form) {
   render();
 }
 
+// ---- Space ----------------------------------------------------------------
+async function loadSpace() {
+  state.space = await api('/api/space');
+  state.spaceLoaded = true;
+  render();
+}
+
+// 编辑页里还没保存的字。上传图片会触发整页重绘,先把表单里的值收进 state。
+function captureSpaceForm() {
+  const form = document.getElementById('space-profile-form');
+  if (!form) return;
+  state.spaceForm = Object.fromEntries(new FormData(form).entries());
+}
+
+async function uploadOneImage() {
+  const file = (await pickAttachments('image', false))[0] || null;
+  if (!file) return '';
+  const uploaded = await api('/api/uploads', { method: 'POST', body: await prepareUpload(file) });
+  return uploaded && uploaded.url ? uploaded.url : '';
+}
+
+async function saveSpaceProfile(patch) {
+  state.space = await api('/api/space/profile', { method: 'POST', body: patch });
+  state.spaceLoaded = true;
+}
+
+async function handleSpaceAction(name, action) {
+  const profile = (state.space && state.space.profile) || {};
+  if (name === 'space-edit') {
+    state.spaceEditing = true;
+    state.spaceForm = null;
+    state.spaceStatus = '';
+    state.spaceMenu = null;
+    return render();
+  }
+  if (name === 'space-edit-close') {
+    state.spaceEditing = false;
+    state.spaceForm = null;
+    state.spaceStatus = '';
+    return render();
+  }
+  if (name === 'space-post-menu') {
+    const id = action.dataset.id;
+    state.spaceMenu = id && String(state.spaceMenu) !== String(id) ? id : null;
+    return render();
+  }
+  if (name === 'space-post-delete') {
+    const id = action.dataset.id;
+    state.spaceMenu = null;
+    if (!window.confirm('删除这条动态?删除后无法恢复。')) return render();
+    await api(`/api/space/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (state.space) state.space = { ...state.space, posts: state.space.posts.filter((p) => String(p.id) !== String(id)) };
+    return render();
+  }
+  if (name === 'space-draft-remove') {
+    const draft = state.spaceDraft || { text: '', images: [] };
+    state.spaceDraft = { ...draft, images: draft.images.filter((_, i) => i !== Number(action.dataset.index)) };
+    return render();
+  }
+  if (name === 'space-draft-pick') {
+    const files = await pickAttachments('image', true);
+    if (!files.length) return;
+    state.spaceBusy = true; state.spaceStatus = '上传中…'; render();
+    try {
+      for (const file of files) {
+        const draft = state.spaceDraft || { text: '', images: [] };
+        if (draft.images.length >= 9) break;
+        const uploaded = await api('/api/uploads', { method: 'POST', body: await prepareUpload(file) });
+        if (uploaded && uploaded.url) state.spaceDraft = { ...draft, images: [...draft.images, uploaded.url] };
+      }
+      state.spaceStatus = '';
+    } catch (err) {
+      state.spaceStatus = `上传失败:${err.message || err}`;
+    } finally { state.spaceBusy = false; render(); }
+    return;
+  }
+  // 以下是编辑页里的图片:点了就传,传完即存。
+  captureSpaceForm();
+  try {
+    if (name === 'space-pick-cover') {
+      const url = await uploadOneImage();
+      if (!url) return;
+      await saveSpaceProfile({ cover: url });
+    } else if (name === 'space-clear-cover') {
+      await saveSpaceProfile({ cover: '' });
+    } else if (name === 'space-pick-gallery' || name === 'space-clear-gallery') {
+      const index = Math.min(2, Math.max(0, Number(action.dataset.index) || 0));
+      const url = name === 'space-pick-gallery' ? await uploadOneImage() : '';
+      if (name === 'space-pick-gallery' && !url) return;
+      const gallery = [0, 1, 2].map((i) => (i === index ? url : (profile.gallery || [])[i] || ''));
+      await saveSpaceProfile({ gallery });
+    } else return;
+    state.spaceStatus = '';
+  } catch (err) {
+    state.spaceStatus = `没存上:${err.message || err}`;
+  }
+  render();
+}
+
+async function submitSpacePost() {
+  if (state.spaceBusy) return;
+  const draft = state.spaceDraft || { text: '', images: [] };
+  const text = String(draft.text || '').trim();
+  if (!text && !draft.images.length) { state.spaceStatus = '写点什么,或者加一张图'; return render(); }
+  state.spaceBusy = true; state.spaceStatus = ''; render();
+  try {
+    const post = await api('/api/space/posts', { method: 'POST', body: { text, images: draft.images } });
+    const space = state.space || { profile: {}, posts: [] };
+    state.space = { ...space, posts: [post, ...space.posts.filter((p) => p.id !== post.id)] };
+    state.spaceDraft = { text: '', images: [] };
+  } catch (err) {
+    state.spaceStatus = `没发出去:${err.message || err}`;   // 草稿留着,不让他重打一遍
+  } finally { state.spaceBusy = false; render(); }
+}
+
+async function submitSpaceProfile(form) {
+  const body = Object.fromEntries(new FormData(form).entries());
+  const name = String(body.userName || '').trim();
+  delete body.userName;
+  try {
+    await saveSpaceProfile(body);
+    // 昵称就是设置里的 userName:走设置接口,历史消息的署名跟着改(同设置页的行为)。
+    if (name && name !== state.settings.userName) {
+      const previous = { ...state.settings };
+      state.settings = await api('/api/settings', { method: 'POST', body: { ...state.settings, userName: name } });
+      applySettingsRename(previous, state.settings);
+      cacheBootstrap();
+    }
+    state.spaceEditing = false;
+    state.spaceForm = null;
+    state.spaceStatus = '';
+  } catch (err) {
+    state.spaceForm = { ...body, userName: name };
+    state.spaceStatus = `没存上:${err.message || err}`;
+  }
+  render();
+}
+
 async function submitAuth(form) {
   const token = form.elements.token.value.trim();
   localStorage.setItem('cc_companion_token', token);
@@ -1098,9 +1259,35 @@ function pickAttachments(kind, multiple = true) {
   });
 }
 
+// 整页重绘会把正在打字的输入框换成一个新节点。Space 的发帖框和编辑页是普通表单
+// (不像聊天输入框有自己的一套草稿恢复),所以在这里记下焦点和光标,画完再放回去。
+function rememberFocus() {
+  const node = document.activeElement;
+  if (!node || !node.closest || !node.closest('.space-view,.space-editor')) return null;
+  const key = node.id ? `#${CSS.escape(node.id)}` : (node.matches('[data-space-draft]') ? '[data-space-draft]' : '');
+  if (!key) return null;
+  let range = null;
+  try { range = [node.selectionStart, node.selectionEnd]; } catch { /* select 没有光标 */ }
+  const scroller = node.closest('.zone');
+  return { key, range, scroll: scroller ? scroller.scrollTop : null };
+}
+
+function restoreFocus(saved) {
+  if (!saved) return;
+  const node = document.querySelector(saved.key);
+  if (!node) return;
+  const scroller = node.closest('.zone');
+  if (scroller && saved.scroll != null) scroller.scrollTop = saved.scroll;
+  node.focus({ preventScroll: true });
+  if (saved.range && saved.range[0] != null) { try { node.setSelectionRange(saved.range[0], saved.range[1]); } catch { /* 同上 */ } }
+}
+
 function render() {
   if (!state.settings) return renderAuth();
   applyTheme();
+  const focus = rememberFocus();
+  const editorScroll = document.querySelector('.space-editor .zone');
+  const editorTop = editorScroll ? editorScroll.scrollTop : null;
   root.innerHTML = `
     <div class="layout">
       <section class="main">
@@ -1114,6 +1301,10 @@ function render() {
     ${renderLightbox()}
     ${renderFilePreview()}`;
   scrollLists();
+  if (state.tab === 'home') { fitHomeGrid(document); syncMusicWidget(document); }
+  if (editorTop != null) { const zone = document.querySelector('.space-editor .zone'); if (zone) zone.scrollTop = editorTop; }
+  restoreFocus(focus);
+  for (const ta of document.querySelectorAll('[data-space-draft]')) autosizeTextarea(ta);
 }
 
 function renderLightbox() {
@@ -1278,7 +1469,7 @@ function renderDock() {
   const current = state.tab === 'more' ? 'home' : (state.tab === 'group' ? 'chat' : state.tab);
   return `<nav class="dock" aria-label="主导航">${DOCK.map(([id, label]) => `
     <button type="button" class="dock-btn${current === id ? ' active' : ''}" data-action="tab" data-tab="${id}"${current === id ? ' aria-current="page"' : ''}>
-      <span class="dock-icon">${ICONS[id] || ''}</span><span class="dock-label">${esc(label)}</span>
+      <span class="dock-icon">${(id === 'settings' ? ICONS.gear : ICONS[id]) || ''}</span><span class="dock-label">${esc(label)}</span>
     </button>`).join('')}</nav>`;
 }
 
@@ -1328,6 +1519,7 @@ function ensureMessageLoaded(scope, id) {
 
 function renderTab() {
   if (state.tab === 'home') return renderHome();
+  if (state.tab === 'space') return renderSpace();
   if (state.tab === 'chat') return renderChat('chat', state.chat);
   if (state.tab === 'group') return renderChat('group', state.group);
   if (state.tab === 'console') return renderConsole();

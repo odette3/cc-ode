@@ -119,15 +119,15 @@ async function capture(out) {
   await new Promise((r) => setTimeout(r, 2000));
 
   const wait = () => new Promise((r) => setTimeout(r, 700));
-  // 底栏四格:首页 / 私聊 / 记忆 / 设置(雾蓝主题起,导航在悬浮底栏 .dock 上)
+  // 底栏五格:首页 / Space / 私聊 / 记忆 / 设置(导航在悬浮底栏 .dock 上)
   const nav = async (i) => { await page.evaluate((k) => { const n = document.querySelectorAll('.dock-btn'); n[k]?.click(); }, i); await wait(); };
   const click = async (sel, k = 0) => { await page.evaluate((s, i) => { document.querySelectorAll(s)[i]?.click(); }, sel, k); await wait(); };
 
   const snap = {};
-  for (const [i, name] of [[0, 'home'], [1, 'chat'], [2, 'memory-home'], [3, 'settings']]) {
+  for (const [i, name] of [[0, 'home'], [1, 'space'], [2, 'chat'], [3, 'memory-home'], [4, 'settings']]) {
     await nav(i); snap[name] = await page.evaluate(FINGERPRINT);
   }
-  await nav(2);
+  await nav(3);
   await click('.mem-stack', 0);        snap['memory-diary'] = await page.evaluate(FINGERPRINT);
   await click('.diary-write');        snap['memory-writer'] = await page.evaluate(FINGERPRINT);
   await click('.diary-write');

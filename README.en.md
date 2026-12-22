@@ -25,7 +25,9 @@ This repository is a clean open-source starter. It intentionally does not includ
 - Inline unsent drafts in private and group chat, including frontend-cached text parts and attachment previews before send.
 - Memory view for diary-like persistent notes used by the assistant prompt, with search, edit, delete, import, and export.
 - Settings view for public app preferences, including a persistent quota status card when a quota adapter is configured.
-- Misty frosted-glass interface: floating top bar and dock, a four-column icon home with a serif title and large clock, self-hosted fonts.
+- Pale-blue clear-glass interface (visual design ported from InternalBeyond-Mobile): floating top bar and five-item dock, embossed white icons, large clock, self-hosted fonts.
+- Vinyl music widget on the home screen: pick local audio files, play/pause, previous/next, loop modes, seek; playback continues across pages. Songs stay in the browser on that device.
+- Space profile page: cover, avatar, nickname, bio, three-image gallery, custom text, plus a timeline of text-and-image posts you can publish and delete. Avatar and nickname are shared with chat and settings.
 - Local file-backed storage under `data/app-data.json`.
 - Image/file uploads under `data/uploads`, with browser-side photo compression for mobile uploads.
 - Built-in mock agent for instant local testing.
@@ -371,6 +373,7 @@ These features are already running in the authors' upstream setup and are being 
 
 - [CyberSealNull/CcCompanion](https://github.com/CyberSealNull/CcCompanion) — the iOS pocket client for Claude Code that inspired this project. Seeing the iOS version is what prompted this independent Web/Android-side implementation; it came first in this direction.
 - [DasterProkio/awesome-ai-companion](https://github.com/DasterProkio/awesome-ai-companion) — features this project.
+- [Sui-IB/InternalBeyond-Mobile](https://github.com/Sui-IB/InternalBeyond-Mobile) — the visual design (palette, typography, icons, wallpaper, vinyl player and Space layouts) is ported from this project. © 2025-2026 Sui, PolyForm Noncommercial 1.0.0 / CC BY-NC-SA 4.0. Those parts are **noncommercial only** and are not covered by this repository's MIT licence; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Trademark Disclaimer
 

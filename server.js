@@ -52,6 +52,7 @@ import { handleSend } from './lib/chat.js';
 import { heartbeatTick } from './lib/heartbeat.js';
 import { sessionRotationTick } from './lib/session-rotation.js';
 import { listConfigFiles, readConfigFile, updateConfigFile } from './lib/config-library.js';
+import { publicSpace, updateSpaceProfile, createSpacePost, deleteSpacePost } from './lib/space.js';
 
 setSnapshotProvider(streamSnapshot);
 
@@ -335,6 +336,22 @@ async function handleRequest(req, res) {
   if (stickerMatch && req.method === 'DELETE') {
     const ok = deleteSticker(Number(stickerMatch[1]));
     return sendJson(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'sticker_not_found' });
+  }
+
+  // ---- Space:个人主页 + 图文动态(lib/space.js) ----
+  if (req.method === 'GET' && route === '/api/space') {
+    return sendJson(res, 200, publicSpace());
+  }
+  if (req.method === 'POST' && route === '/api/space/profile') {
+    return sendJson(res, 200, updateSpaceProfile(await readJson(req)));
+  }
+  if (req.method === 'POST' && route === '/api/space/posts') {
+    return sendJson(res, 201, createSpacePost(await readJson(req)));
+  }
+  const spacePostMatch = route.match(/^\/api\/space\/posts\/(\d+)$/);
+  if (spacePostMatch && req.method === 'DELETE') {
+    const ok = deleteSpacePost(Number(spacePostMatch[1]));
+    return sendJson(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'post_not_found' });
   }
 
   if (req.method === 'GET' && route === '/api/console/events') {

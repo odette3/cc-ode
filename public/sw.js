@@ -10,9 +10,9 @@ const CACHE_VERSION = self.__CC_CACHE_VERSION__ || 'cc-companion-static-dev';
 // 会天天改的代码必须每次拿最新的;其余(图标/字体/manifest)继续走缓存优先
 // ★ 列全 js/ 下的每个模块:不在这张单里 = 同一版本内的改动只能等下一次换桶才见效,
 //   和其它 js 不同步 —— 「改了 A 生效、改了 B 像没改」这种半新半旧最难查。
-const ALWAYS_FRESH = ['/app.js', '/js/util.js', '/js/markdown.js', '/js/state.js', '/js/console-view.js', '/js/settings-view.js', '/js/memory-view.js', '/js/chat-view.js', '/js/home-view.js', '/js/more-view.js', '/js/stream-format.js', '/js/workflow-view.js', '/styles.css', '/index.html'];
-// install 时预下的壳。★ 字体也在里面:首屏的日期、时钟和标题都靠它们,
-//   第一次离线打开时缺字体会整页掉回系统字,版式跟着跳。
+const ALWAYS_FRESH = ['/app.js', '/js/util.js', '/js/markdown.js', '/js/state.js', '/js/console-view.js', '/js/settings-view.js', '/js/memory-view.js', '/js/chat-view.js', '/js/home-view.js', '/js/space-view.js', '/js/music.js', '/js/more-view.js', '/js/stream-format.js', '/js/workflow-view.js', '/styles.css', '/index.html'];
+// install 时预下的壳。★ 字体和壁纸也在里面:首屏的日期、标题和整页的底都靠它们,
+//   第一次离线打开时缺了会整页掉回系统字和纯色底,版式跟着跳。
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -21,12 +21,10 @@ const STATIC_ASSETS = [
   '/manifest.json',
   '/icons/app-icon.svg',
   '/icons/maskable-icon.svg',
-  '/fonts/cormorant-garamond-500.woff2',
+  '/fonts/cormorant-garamond-400.woff2',
   '/fonts/cormorant-garamond-600.woff2',
-  '/fonts/cormorant-garamond-500-italic.woff2',
-  '/fonts/jost-300.woff2',
-  '/fonts/jost-400.woff2',
-  '/fonts/jost-600.woff2',
+  '/fonts/raleway-300.woff2',
+  '/assets/ib-wallpaper.jpg',
 ];
 
 // ★ 8/14 还了 addAll 那笔债(群账 #67):addAll 是**全有全无** —— 弱网下 20 个文件

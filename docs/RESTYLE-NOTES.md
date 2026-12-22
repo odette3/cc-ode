@@ -1,56 +1,36 @@
-# 换皮笔记：雾蓝（mist）主题
+# 换皮笔记：mist 主题（移植 InternalBeyond-Mobile 的视觉）
 
-把原来的四套主题（light / dark / starry / island）换成一套「雾蓝」磨砂主题，并设为默认。
-这份笔记记录进度、还剩什么，以及配色和字体用的具体值。每完成一块更新一次。
+`mist` 是唯一的主题，也是默认主题。它的视觉从 [Sui-IB/InternalBeyond-Mobile](https://github.com/Sui-IB/InternalBeyond-Mobile)（下称 IB）移植而来；
+CC 的架构、功能和业务逻辑不变。这份笔记记录进度、还剩什么，以及配色、字体和尺寸用的具体值。每完成一块更新一次。
 
-最后更新：2026-12-21 · 进度：全部完成并已推到 master（695fceb）；只剩 README 真机截图待重拍
+最后更新：2026-12-23 · 进度：IB 视觉移植、首页组件行、Space、五格底栏全部完成并通过测试
+
+> 移植来的部分遵循 IB 的许可（PolyForm Noncommercial 1.0.0 / CC BY-NC-SA 4.0，仅限非商业使用），
+> 范围和版权声明见仓库根目录的 `THIRD-PARTY-NOTICES.md`。
 
 ## 进度
 
 ### 已完成
 
-- **主题协议**（`lib/state.js`、`server.js`）
-  - 白名单只剩 `THEMES = ['mist']`，新增 `DEFAULT_THEME = 'mist'`。
-  - 新库默认 `mist`；旧库里存的 `light/dark/starry/island` 或任何未知值都回落到 `mist`（`normalizeSettings`、首帧注入 `<body data-theme>` 都走 `DEFAULT_THEME`）。
-  - 删掉 `THEME_CYCLE` / `theme_cycle`（只服务于顶栏「换主题」按钮，一个主题时它是死按钮），以及星空专用的 `skyIcons` 设置。
-- **删除旧主题代码和素材**
-  - 模块：`js/starry.js`、`luopan.js`、`luopan-home.js`、`orrery.js`、`orrery-home.js`、`orbit-controller.js`、`river.js`、`isles.js`、`actions/theme.js`。
-  - 素材：`public/assets/` 整个目录（badges / island / stars / galaxy-river / island-sky / chat-bg-starry）、手写体 `fonts/hangkai-ui.woff2`。
-  - 只测这些模块的测试：`island-layout`、`river-layout`、`orrery-home`、`theme-action`。
-- **字体**：自托管 Cormorant Garamond 和 Jost（拉丁子集，OFL，许可见 `public/fonts/OFL.txt`）；Service Worker 预缓存它们，`server.js` 的缓存版本哈希把 `fonts/` 也算进去。
-- **JS 视图**
-  - `state.js`：一套新的 24 格线稿图标（1.5 描边）：首页 / 私聊 / 记忆 / 设置 / 更多 / 关于 / 菜单 / 返回 / 时辰（日、夜）/ 心形。
-  - `home-view.js` 重写：日期 + 大时钟（每秒只改文字，不整页重绘）→ 四列功能方块（私聊、记忆库、设置、更多）→「Together for N Days」陪伴卡 → 最近三条记忆卡（小金点标记）。
-  - `more-view.js` 重写：同款四列方块，`SLOTS` 仍是唯一扩展点，空位明摆着；「关于」是一张卡片。
-  - `memory-view.js`：记忆首屏的撕纸便签换成 2×2 磨砂卡（日记 / 资料库 / 全部条目 / 配置）。
-  - `settings-view.js`：只有一个主题时不显示下拉框（用隐藏字段带值）；默认头像改成衬线首字母圆片。
-  - `chat-view.js`：没设头像时显示首字母，不再引用星星图。
-  - `app.js`：顶栏改成悬浮胶囊（左菜单 / 中间宽字距标题 / 右侧时辰小图，聊天页右侧是搜索和收藏）；新增底栏（首页、私聊、记忆、设置）和左侧菜单卡；去掉侧栏、换主题按钮和旧首屏的水合逻辑。
-  - `index.html` / `manifest.json`：`theme-color`、`background_color` 改成 `#e8edf4`。
-  - `util.js` 新增 `monogram()`：头像圆片只放名字的第一个字（参考图里的「S」），首屏、聊天、设置三处共用。
-- **样式表 `public/styles.css`**（3911 → 3423 行）
-  - 先用脚本按选择器删掉旧主题作用域规则（`body[data-theme="dark|light|starry|island"]`）、旧首屏/更多页/星盘/罗盘/浮岛/撕纸便签、侧栏，以及没人再用的 `@keyframes`；注释跟着它描述的规则一起走。通用组件（气泡、markdown、工具块、终端、工作流、文件预览、设置表单……）保留。
-  - 文件头换成雾蓝的 `:root` 变量和 6 个 `@font-face`；文件尾追加「雾蓝层」：底色与光晕、磨砂卡片、顶栏胶囊、菜单卡、底栏、首屏、更多、记忆、聊天、设置、阅读层、加载页。
-  - 全局 `button:hover` / `:active` 改成 `:where(...)`，优先级归零，组件类（方块、底栏按钮）不会被通用悬停色盖掉。
-  - 输入胶囊原来就读 `--glass-bg / --glass-line / --glass-filter / --glass-highlight`，现在这四个变量有了值，旧组件一起变磨砂。
-  - Cormorant 默认是旧式数字，单独的「1」像大写 I，衬线数字一律 `font-variant-numeric: lining-nums`。
-- **测试**
-  - `theme-whitelist` 重写：白名单只剩 `mist`、旧值和未知值回落、接口不再发 `theme_cycle`、旧模块和 `/assets/` 素材删干净且无人引用、`styles.css` 的每个 `url()` 和 `sw.js` 预缓存的每个文件都真实存在。顺带修掉它在仓库 `data/` 下生成 `app-data.json`、导致 posttest 的 data-guard 报红的问题（改为导入前设临时 `DATA_DIR`）。
-  - `css-selectors`：关键选择器清单换成雾蓝骨架（`.glass-card`、`.topbar`、`.dock`、`.home-clock`、`.tile-grid` 等）；银河素材 / 星空比例 / 星星光晕那几条随首屏退役；新增悬浮底栏三条：fixed 且算底部安全区、只在 `.content` 一处让位且排在所有 padding 简写之后、输入时底栏让开。
-  - `css-cascade-guards`：删掉两条守 `.sg-star` 占位圆的测试，状态点那三条保留。
-  - `more-dial`：北斗换算的测试换成四列网格的测试（格数是 4 的倍数、至少两个空位、每格的图标和 action 都接得上）。
-  - `doc-anchors`：README 代码示例的字段对账从 `GATES` 换成 `TILES`。
-  - `theme-bootstrap-browser`：库里存着已退役的 `light`，浏览器首帧应落到 `mist`。没有 puppeteer 时跳过；本次用临时装的 puppeteer-core + 预装 Chromium 实跑通过。
-  - `avatar`、`store-backend`、`store-sqlite`：夹具里的主题值改成 `mist`；`check-recursive` 的「至少 50 个文件」下限换成独立递归计数对账（删了旧模块后文件数变少）。
-  - `scripts/ui-baseline.mjs`：种子主题改 `mist`，导航改点底栏 `.dock-btn`，记忆首屏改点 `.mem-stack`；实跑抓到 9 个页面/状态，零报错、零横向溢出。
-- **文档**：`README.md`（简介、功能列表、目录结构里删掉已不存在的 `public/js/actions/`）、`README.en.md` 功能列表、`CHANGELOG.md`「未发布」下的新增 / 变更 / 移除；`styles.css` 和 `util.js` 里指向已删模块或素材的注释改掉。
-- **截图自查（第一轮）**：390×844 下首页、菜单、聊天、聊天输入中（底栏让位）、记忆首屏、全部条目、阅读层、设置、更多都看过；无横向溢出、无控制台报错；库里存 `starry` 打开后正确落到 `mist`。1280×800 桌面宽度也正常（内容居中成 760px 一列）。
+**第一阶段（2026-12-21）：四套旧主题换成一套**
 
-- **截图自查（终稿）**：390×844、2 倍图，13 个页面/状态（首页、菜单、私聊、私聊输入中、记忆首屏、全部条目、阅读层、日记、写日记、日记工具、资料库、设置、更多+关于），逐页检查元素右边界：零横向溢出、零浏览器报错、零 4xx。这一轮查出并修了两处：
-  - 选中的钢蓝标签胶囊里，计数沿用了基础层的 `--accent-strong`，蓝压蓝读不出来 → 改白色 72% 不透明。顺手把三处暖白 `#fff8f0` 换成纯白。
-  - 记忆首屏「资料库 0 份」而资料库里明明有 1 份：资料只在进资料库时才拉（旧版撕纸首屏同样如此，金点让它更显眼了）→ 回到记忆首屏时也拉一次资料列表。
+- 主题协议收敛为 `THEMES = ['mist']`；旧主题名和未知值回落到 `mist`。
+- 删除 light / dark / starry / island 四套主题的模块、素材和相关设置项。
+- 悬浮顶栏和底栏、图标网格首页、「更多」页、记忆首页的四叠卡片。
 
-- **验证与推送**：`npm test` 275 条里 274 过、0 失败、1 条跳过（浏览器首帧测试，缺 puppeteer 时跳过；单独用 puppeteer-core + Chromium 实跑通过）；posttest 的 data-guard 通过，`data/` 无改动；`scripts/check.mjs` 47 个文件全过。提交 `695fceb`，推到 `master` 和 `claude/pensive-bell-97cgbe`。
+**第二阶段（2026-12-23）：移植 IB 的视觉**
+
+- **提取**：IB 是一个 7.6MB 的单文件应用。做法是把它在无头浏览器里跑起来，用 CDP 取每个界面命中的作者样式规则和最终计算值，
+  再对照源码里的内联样式块；字体、壁纸从内嵌的 base64 里原样取出。
+- **样式层**（`public/styles.css`）：`:root` 换成 IB 的变量；文件末尾的主题层整段重写为「IB 视觉层」，覆盖首页、Space、聊天、记忆、设置、更多、阅读页、口令页。
+- **材质**：白色底层 0.09、不做模糊（见下）。
+- **图标**（`public/js/state.js`）：底栏、首页 App、菜单、返回、加号、发送换成 IB 的路径；白色浮雕工艺。
+- **首页**（`public/js/home-view.js`）：保留日期、时钟和四个 App；删掉最近记忆小组件和带头像的陪伴卡；底部一行等高组件。
+- **音乐**（`public/js/music.js`）：IB 黑胶组件的版式 + 自己写的播放逻辑。
+- **Space**（`public/js/space-view.js`、`lib/space.js`、`server.js`）：名片、发帖、时间线、删除、编辑页。
+- **底栏**（`public/app.js`）：首页、Space、私聊、记忆、设置。
+- **测试**：`css-selectors`（关键选择器、材质、图标工艺、首页尺寸）、`theme-whitelist`（素材清单）、新增 `space`、`home-widgets`。
+- **验收**：390×844 和 430×932 两个视口渲染，与 IB 同视口并排对照；逐页检查横向溢出（无）；音乐和 Space 的端到端操作走了一遍。
 
 ### 进行中
 
@@ -58,52 +38,132 @@
 
 ### 还剩
 
-- README 顶部那四张截图（`docs/screenshots/*.jpg`）是旧奶油白主题的**真机**截图（带手机状态栏），无头浏览器重截不出同样的东西，这次没动；需要用真机在新主题下重截。
+- README 顶部的四张截图（`docs/screenshots/*.jpg`）仍是更早主题的**真机**截图（带手机状态栏），无头浏览器截不出同样的东西，需要用真机重拍。
+- 音乐组件暂不接音乐 MCP（按需求）。
+- iOS 安全区（`env(safe-area-inset-*)`）在无头浏览器里恒为 0，只能靠测试钉住写法，没有真机截图验证。
+
+## 与 IB 原版的差别
+
+设计以 IB 为准，下面是全部有意为之的差别。
+
+| 项 | IB 原版 | 这里 |
+| --- | --- | --- |
+| 卡片 / 顶栏 / 底栏 / 输入栏的白色底层 | `rgba(255,255,255,0.4)` | `rgba(255,255,255,0.09)` |
+| 磨砂模糊 | `blur(20px) saturate(1.55)`（图标底座 `blur(24px)`） | 全部取消 |
+| 对方气泡 | `rgba(245,250,255,0.55)` | `rgba(245,250,255,0.09)` |
+| 自己气泡 | `rgba(102,150,226,0.14)` | `rgba(102,150,226,0.06)` |
+| 图标底座 | `rgba(255,255,255,0.13)` | `linear-gradient(160deg,rgba(255,255,255,0.15),rgba(255,255,255,0.06))` |
+| 底栏下方的内容 | 从底栏下面滚过（靠模糊遮住） | 底栏占的高度留在滚动区外，内容不到它下面 |
+| 浮层（菜单、抽屉、整屏编辑页、阅读页） | 整屏子页是实底 + 壁纸 + 白雾 | 同样做法：不透明，否则下面的字会穿上来 |
+| 黑胶播放器 | 整行宽、高约 165px | 与纪念日方块等高（112–126px），唱片和按钮等比缩小 |
+
+描边、顶缘高光、内外阴影、浮雕投影均保持 IB 的原值。
 
 ## 配色
 
-| 用途 | 变量 | 值 |
+写在 `public/styles.css` 的 `:root` 上，名字和 IB 源码一致。
+
+| 变量 | 值 | 用途 |
 | --- | --- | --- |
-| 页面底色（雾蓝灰） | `--bg` | `#e8edf4`，叠 `linear-gradient(180deg, #edf1f6, #e2e7ee)` + 顶部 `radial-gradient(120% 55% at 50% -8%, #f4f7fa, transparent 62%)` |
-| 右下角光晕 | `body::before` | `radial-gradient(closest-side, rgba(76,88,112,.55), rgba(98,112,138,.28) 55%, transparent)`，`filter: blur(36px)`，固定定位 |
-| 右侧中部淡光晕 | `body::after` | `radial-gradient(closest-side, rgba(120,132,156,.22), transparent)`，`filter: blur(30px)` |
-| 卡片（磨砂近白） | `--glass-bg` | `rgba(255,255,255,.58)` |
-| 磨砂模糊 | `--glass-filter` | `blur(22px) saturate(150%)` |
-| 顶栏 / 输入栏 | `--glass-strong` | `rgba(255,255,255,.72)`；底栏 `rgba(255,255,255,.6)` |
-| 卡片描边 | `--glass-line` | `rgba(255,255,255,.88)`，1px |
-| 内高光 | `--glass-highlight` | `inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(146,162,190,.16)` |
-| 卡片阴影 | `--glass-shadow` | `0 22px 44px -22px rgba(48,66,100,.32), 0 3px 10px -2px rgba(48,66,100,.07)` + 内高光 |
-| 卡片圆角 | `--card-radius` | `28px` |
-| 正文（藏青） | `--text` | `#25375b` |
-| 次要文字 | `--muted` | `#6e7c95` |
-| 更淡的文字 | `--faint` | `#a0abbe` |
-| 元信息小字 | `.meta-caps` | `#5c6a84` |
-| 强调色（钢蓝） | `--accent` | `#4673ab`；按下 `--accent-strong: #355f94`；浅底 `--accent-soft: rgba(70,115,171,.14)` |
-| 图标线条 | `.tile-icon` | `#3f5888`；方块底 `linear-gradient(150deg, rgba(255,255,255,.96), rgba(242,245,250,.8) 55%, rgba(226,233,243,.72))` |
-| 方块阴影（微拟物） | `.tile-icon` | `0 10px 18px -10px rgba(52,72,110,.42), 0 2px 4px rgba(52,72,110,.06), inset 0 1px 0 #fff, inset 0 -2px 5px rgba(150,168,198,.22)` |
-| 主按钮 / 发送键 | `button.primary` | `linear-gradient(180deg, #5d88bf, #4673ab)`，白字 |
-| 小金点 | `--gold` | `#d6a33e`（`radial-gradient(circle at 35% 35%, #f1cf7f, #d6a33e 70%)`，外圈 `0 0 0 3px rgba(214,163,62,.14)`）；用在最近记忆条目、记忆首屏非空的那几叠 |
-| 自己的气泡 | — | `linear-gradient(160deg, #6a93c8, #4673ab)`，白字，圆角 `20px 20px 7px 20px` |
-| 对方的气泡 | `--them-bubble` | `rgba(255,255,255,.78)` + `blur(14px)`，藏青字，圆角 `20px 20px 20px 7px` |
-| 危险操作 | `--danger` | `#c0584f` |
+| `--tx` | `#0a1e42` | 正文、标题 |
+| `--tx2` | `#3d5788` | 次级文字、图标线 |
+| `--tx3` | `#7d92b5` | 元信息、占位字 |
+| `--acc` | `#2a6bb0` | 强调色（底栏当前项、主按钮描边、进度条） |
+| `--glass` | `rgba(255,255,255,0.09)` | 卡片 / 顶栏 / 底栏 / 输入栏底层 |
+| `--glass-line` | `rgba(255,255,255,0.74)` | 玻璃描边 |
+| `--panel-line` | `rgba(255,255,255,0.7)` | 卡片描边 |
+| `--glass-shadow` | `0 10px 36px rgba(90,120,170,0.14)` | 玻璃投影 |
+| `--soft` | `rgba(255,255,255,0.32)` | 小圆钮、头像底、空格子 |
+| `--line` | `rgba(140,170,220,0.32)` | 分隔线、输入框描边 |
+| `--scrim` | `linear-gradient(180deg,rgba(245,250,255,0.22),rgba(240,247,255,0.5))` | 壁纸上的白雾 |
+| `--danger` | `#c05555` | 删除 |
+| `--b1`…`--b8` | `114,168,216` / `42,107,176` / `140,190,245` / `74,109,168` / `88,136,208` / `120,168,220` / `63,116,173` / `172,202,238` | RGB 三元组，配 `rgba(var(--bN),α)` 用 |
+
+- 页面底色 `#dfe9f6`；壁纸 `public/assets/ib-wallpaper.jpg`（1440×810，`center/cover`，fixed）。
+- 底栏未选中项 `#16325e`；头像圆片 `rgba(180,215,250,0.25)` + 描边 `rgba(120,170,220,0.3)` + 字 `#2a5080`。
+- 发布按钮 `linear-gradient(180deg,#5c8ecb,#33619f)`，字 `#f4f8ff`。
+- 气泡描边：对方 `rgba(185,220,250,0.35)`，自己 `rgba(88,136,208,0.4)`；投影 `0 4px 18px rgba(90,120,170,0.1)`；
+  字的白晕 `0 0 8px rgba(255,255,255,0.4),0 0 18px rgba(255,255,255,0.25),0 0 32px rgba(255,255,255,0.1)`。
+- 卡片顶缘高光：1px，`linear-gradient(90deg,transparent,rgba(255,255,255,0.62),transparent)`，不透明度 .85。
+- 组件卡左上的光斑：`radial-gradient(closest-side,rgba(255,255,255,0.22),transparent 72%)`。
 
 ## 字体
 
-| 用途 | 字体栈 | 细节 |
+| 变量 | 字体栈 | 用在哪 |
 | --- | --- | --- |
-| 英文标题（衬线） | `--font-serif`: `'Cormorant Garamond', "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", Georgia, serif` | 500 / 600 / 500 斜体；中文落到无衬线，不落宋体 |
-| 日期等元信息 | `--font-meta`: `'Jost', "Avenir Next", "Helvetica Neue", sans-serif` | 300，大写，`letter-spacing: .3em` 左右 |
-| 顶栏标题 | `--font-meta` | 300，`letter-spacing: .24em` |
-| 大时钟 | `--font-clock`: `ui-rounded, "SF Pro Rounded", 'Jost', sans-serif` | 600，`5.1rem`（≤360px 屏 `4.3rem`），白字，浮雕阴影 `0 1px 0 rgba(255,255,255,.9), 0 2px 2px rgba(92,108,140,.28), 0 6px 14px rgba(78,96,130,.28), 0 16px 32px rgba(78,96,130,.18)` |
-| 中文正文 | `--font-sans`: `-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif` | 常规字重，藏青色 |
-| 头像首字母 | `--font-serif` | 64px 圆片里 1.7rem（首屏）/ 30px 圆片里 1.05rem（聊天） |
+| `--serif` | `'Cormorant Garamond',Georgia,'Noto Serif SC','Songti SC',serif` | 名字、歌名、卡片标题、自定义文字（斜体） |
+| `--disp` | `'Raleway','Noto Sans SC','PingFang SC',sans-serif` | 顶栏标题、日期、分节标签等宽字距元信息 |
+| `--sys` | `-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Helvetica Neue','PingFang SC','Segoe UI',Roboto,sans-serif` | 时钟、App 标签、简介 |
+| `--font-sans` | `'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,-apple-system,sans-serif` | 正文 |
 
-字体文件（`public/fonts/`）：`cormorant-garamond-500.woff2`、`-600.woff2`、`-500-italic.woff2`、`jost-300.woff2`、`jost-400.woff2`、`jost-600.woff2`，合计约 100 KB。
+自托管文件（`public/fonts/`，拉丁子集，SIL OFL 1.1）：`cormorant-garamond-400.woff2`、`cormorant-garamond-600.woff2`、`raleway-300.woff2`。
+根字号 16px（原来是 17px），IB 的 rem 值原样搬过来。
+
+| 位置 | 字体 / 字重 | 字号 | 字距 |
+| --- | --- | --- | --- |
+| 顶栏标题 | Raleway 400 | `0.92rem` | `0.14em` |
+| 聊天页顶栏的名字 | Cormorant 600 | `1.3rem` | `0.02em` |
+| 首页日期 | Raleway 300，大写 | `clamp(0.5rem,2.7vw,0.6rem)` | `clamp(0.12em,1.5vw,0.26em)` |
+| 时钟 | 系统字 700 | `min(clamp(3.2rem,12.4vw,4.3rem),行高×0.66)` | `-0.032em`，行高 0.96 |
+| App 标签 | 系统字 500 | `0.68rem` | `0.02em` |
+| 底栏标签 | 正文字 | `0.72rem` | `0.04em` |
+| 分节标签 `.sec-label` | Raleway 300，大写 | `0.66rem` | `0.32em` |
+| 歌名 / 副标题 | Cormorant 600 / Raleway 300 | `0.98rem` / `0.62rem` | — / `0.14em` |
+| Space 名字 / 简介 / 自定义文字 | Cormorant 600 / 系统字 / Cormorant 斜体 | `1.34rem` / `0.88rem` / `0.95rem` | `0.02em` / `0.04em` / — |
+| 气泡正文 | 正文字 | `0.92rem`，行高 1.6 | — |
+| 动态正文 | 正文字 | `0.9rem`，行高 1.85 | — |
+
+时钟是叠着的两层字：上层用 `background-clip:text` 填一道白到浅蓝的渐变
+（`rgba(255,255,255,0.99)` → `rgba(248,252,255,0.9)` 44% → `rgba(210,229,250,0.58)`），
+下层透明字只出投影（`0 1px 0 rgba(255,255,255,.55)`、`0 1.5px 3px` 38% 的 `--tx`、`0 6px 11px` 14% 的 `--tx`）。
 
 ## 尺寸
 
-- 功能方块：`52×52px`，圆角 `17px`，图标 `24px`，标签在下方，四列网格。
-- 顶栏：高 `60px`，圆角 `24px`，左右外边距 `12px`。
-- 底栏：高 `68px`，圆角 `30px`，最宽 `520px`，悬浮在安全区之上 `10px`；聊天输入框聚焦（键盘弹起）时隐藏。内容区底部留 `--dock-space`（底栏高 + 间距 + 安全区 + 10px）。
-- 内容列：最宽 `760px` 居中（桌面上也是一列）；首屏、更多最宽 `520px`。
-- 输入栏：整条一张磨砂胶囊，圆角 `26px`；`+` 是磨砂小圆，发送键是钢蓝渐变小圆。
+| 项 | 值 |
+| --- | --- |
+| 顶栏 | 高 50px，圆角 17px，外边距 `8px 10px 0`；图标 20px、描边 1.5 |
+| 底栏 | 高 58px，圆角 20px，左右 12px，离底 `10px + 安全区`；图标 23px、描边 1.5；五格等分 |
+| 卡片圆角 | 组件卡 24px；设置类卡片 20px；Space 名片和时间线 26px；发帖框 18px |
+| 气泡 | 圆角 14px（靠头像那个角 4px），内边距 `12px 16px`；头像 30px |
+| 输入栏 | 圆角 26px，内边距 5px；按钮 36px |
+| 时钟到 App 行 | 44px |
+| App 网格 | 四列，列距 9px，内边距 `4px 4px 2px` |
+| 组件行 | 间距 11px，两个组件等高；纪念日边长 `clamp(112px,31vw,126px)`，音乐吃掉剩余宽度 |
+| Space 头像 | `92px × 0.82`，上移 `92px × 0.46` 压在封面下缘 |
+| 封面 | 比例默认 `16/6`，裁切位置默认 `42%`（可选 21/9、16/9、3/2、4/3、1/1；12% / 50% / 78%） |
+
+### 图标的自适应算法
+
+`public/js/home-view.js` 的 `homeGridMetrics()`，由 IB 桌面网格的 `_dkOsFlow` 改写（去掉分页和拖拽）：
+
+```
+格宽      cellW = (网格内宽 − 9×3) / 4
+行距      rg    = round(clamp(cellW × 0.11, 8, 12))
+理想行高  ROW   = clamp(round(cellW × 0.92), 76, 86)，半行 U0 = (ROW − rg) / 2
+半行数    R     = max(行数×2, floor((可用高度 + rg) / (U0 + rg)))
+半行高    uH    = max(16, floor((可用高度 − rg×(R−1)) / R))
+行高      --dk-row = 2×uH + rg
+```
+
+样式里：底座 `--dk-ic = clamp(38px, 行高 − 28px, 53px)`，图案 = 底座 × 43%，圆角 = 底座 × 32%。
+可用高度 = App 网格顶到组件行顶，再留 12px。实测：390×844 行高 75px、底座 47px；430×932 行高 92px、底座 53px。
+
+图标工艺：底座 1px `rgba(255,255,255,0.42)` 描边、`inset 0 1px 0 rgba(255,255,255,0.4)` 顶缘高光、`0 10px 26px rgba(20,35,70,0.12)` 投影；
+图案白线 1.6，两层投影 `drop-shadow(0 1px 1px rgba(44,74,128,0.62)) drop-shadow(0 2px 4px rgba(44,74,128,0.32))`。
+
+## 功能说明
+
+### 音乐组件
+
+- 歌从本机选，存在浏览器的 IndexedDB（库名 `cc-ode-music`）里，**只在这台设备上**，不上传服务端。
+- 播放器是模块里的一个 `Audio`，不在 `#app` 里，所以切换页面不会断。
+- 五个键：循环方式（列表循环 / 单曲循环 / 随机）、上一首、播放/暂停、下一首、添加。进度条可点可拖。点黑胶打开歌单，可切歌和移除。
+- 歌名取自文件名；「歌手 - 歌名.mp3」会拆成两行。
+
+### Space
+
+- 存储：`store.space = { profile, posts }`。JSON 后端整存；SQLite 后端作为 `kv` 表里的一个键，不改表结构，老库无需迁移。
+- 昵称和头像不另存，就是设置里的 `userName` / `user_avatar`，三处（Space、私聊、设置）同步。
+- 图片只接受已上传资源的引用（`/uploads/…`），与头像同一口径。
+- 接口：`GET /api/space`、`POST /api/space/profile`、`POST /api/space/posts`、`DELETE /api/space/posts/:id`。
+- 没有引入 IB 的好友、评论、可见范围、位置和「发给 AI」等逻辑。
