@@ -1,91 +1,89 @@
-# Deploy on a fresh Ubuntu VPS (instructions for Claude Code)
+# 一键部署到 VPS
 
-You are Claude Code running on a fresh Ubuntu 24.04 VPS. The owner wants this app
-reachable from her phone over HTTPS, using this Claude Code login as the AI backend.
-Work through the steps in order, run each command yourself, and check that it worked
-before moving on. Ask before anything destructive. At the end, report only the
-final URL and the access token.
+把 cc-ode 装到一台全新的 Ubuntu 24.04 VPS 上，用 Claude Code（`claude -p`）接官方订阅，不需要 API Key。
+你只做三件事：租机器、在网页终端里粘贴一条命令、完成一次 Claude 官方登录。其余由 [`scripts/deploy.sh`](../scripts/deploy.sh) 处理。
 
-Run everything as the current user — the one that is logged in to Claude Code —
-because the bridge reuses this user's `~/.claude` credentials.
+## 买什么配置
 
-## 1. Packages
+| 项 | 建议 |
+| --- | --- |
+| 系统 | **Ubuntu 24.04 LTS**（x86 或 ARM 都行） |
+| 规格 | **2 核 / 2 GB 内存 / 20 GB 以上 SSD**。1 GB 内存也能跑（脚本会自动加 2 GB 交换空间），但偏紧 |
+| 网络 | 要有**公网 IPv4**；80 和 443 端口能从外面访问（有「安全组」的云厂商要在控制台里放行这两个端口和 SSH） |
+| 地区 | 选 Claude 官方支持的国家或地区。机器要能直接访问 `claude.ai` 和 `api.anthropic.com` |
+| 域名 | 不用买。脚本默认用 `<IP>.sslip.io` 这种免费域名签 HTTPS 证书 |
 
-- Node.js 22 LTS from NodeSource (`node --version` must be 22.13+), plus `git`,
-  `curl`, and `util-linux` (the bridge needs the `script` command).
-- Caddy from the official Caddy apt repository.
-- Open ports 80 and 443 if `ufw` is active (keep 22 open).
+## 部署
 
-## 2. Code
+在 VPS 的网页终端（或 SSH）里以 root 粘贴这一条：
 
-- `git clone https://github.com/<OWNER>/cc-companion-app.git ~/cc-companion-app`
-  (the owner gives you the URL).
-- Create `~/companion-home/` — the bridge's working directory. Claude Code reads
-  the persona from `~/companion-home/CLAUDE.md`. If the owner has not supplied one,
-  create it with a single line saying the persona will be added later.
-
-## 3. `.env` (in `~/cc-companion-app/`)
-
-Copy `.env.example` to `.env`, then set:
-
-```dotenv
-OPENAI_API_KEY=bridge
-OPENAI_BASE_URL=http://127.0.0.1:8788/v1
-OPENAI_MODEL=claude-code
-BRIDGE_HOST=127.0.0.1
-BRIDGE_MODE=interactive
-APP_URL=http://127.0.0.1:8787
-APP_AUTH_TOKEN=<generate: openssl rand -hex 24>
-DATA_DIR=<absolute path of ~/cc-companion-app/data>
-STORE_BACKEND=sqlite
-HEARTBEAT_ENABLED=true
-HEARTBEAT_QUIET_START=1
-HEARTBEAT_QUIET_END=8
-MEMORY_EXTRACT_EVERY=0
+```bash
+curl -fsSL https://raw.githubusercontent.com/odette3/cc-ode/master/scripts/deploy.sh | bash
 ```
 
-Leave everything else at its default. The app must listen only behind Caddy;
-the bridge must stay on 127.0.0.1.
+不是 root 的话，把末尾的 `bash` 换成 `sudo bash`。大约三到五分钟。
 
-## 4. systemd services
+想用自己的域名或换时区（默认 `Asia/Shanghai`，主动消息的静默时段按它算），先把域名的 A 记录指到这台机器，再这样跑：
 
-Two units, both `User=` the current user, `Restart=always`, and
-`Environment=TZ=America/Los_Angeles` (quiet hours follow the server clock):
-
-- `cc-companion.service`: `WorkingDirectory=%h/cc-companion-app` equivalent
-  (use the absolute path), `ExecStart=/usr/bin/node server.js`.
-- `cc-bridge.service`: `WorkingDirectory=<absolute path of ~/companion-home>`,
-  `ExecStart=/usr/bin/node <absolute path>/cc-companion-app/bridge/index.js`.
-  The bridge loads the repo's `.env` by itself; `DATA_DIR` must be absolute (step 3)
-  because the bridge's working directory is not the repo.
-- Make sure `claude` is on the PATH the units see (set `Environment=PATH=...` to
-  include the directory of `which claude` if needed).
-
-Enable and start both. Check `curl -s http://127.0.0.1:8788/health` and
-`curl -s http://127.0.0.1:8787/` respond.
-
-## 5. HTTPS without buying a domain
-
-Use `<public-ip-with-dashes>.sslip.io` as the hostname (e.g. `203-0-113-7.sslip.io`).
-Caddyfile:
-
-```
-<host>.sslip.io {
-    reverse_proxy 127.0.0.1:8787
-}
+```bash
+curl -fsSL https://raw.githubusercontent.com/odette3/cc-ode/master/scripts/deploy.sh | CC_DOMAIN=chat.example.com CC_TZ=Asia/Shanghai bash
 ```
 
-Reload Caddy and confirm `https://<host>.sslip.io` loads with a valid certificate.
+## 登录 Claude
 
-## 6. Smoke test
+脚本装完会直接进入登录这一步（如果没有，执行 `cc-ode login`）：
 
-Send one chat message through the app's API with the token and confirm a real
-Claude reply comes back (not the mock agent). If interactive mode hangs on a
-permission prompt or `script` errors, switch `BRIDGE_MODE=print`, restart the
-bridge, and test again.
+1. 终端里出现一个 `https://claude.ai/oauth/authorize?...` 开头的长链接。把它**完整**复制到你自己手机或电脑的浏览器里打开。
+2. 用有订阅的 Claude 账号登录，点「授权」。
+3. 页面给出一串授权码。复制它，回到终端，在 `Paste code here if prompted >` 后面粘贴，回车。
+4. 脚本会用订阅试发一句话，然后打印**访问地址**和**访问密码**。
 
-## 7. Report
+手机上用 Safari（iPhone）或 Chrome（安卓）打开访问地址，输入访问密码，再「添加到主屏幕」。
 
-Tell the owner: the URL, the access token, and that on iPhone she should open it in
-Safari → Share → Add to Home Screen (Android: Chrome → Add to Home screen), then
-enter the token in the app when asked.
+## 之后常用的命令
+
+装完以后机器上多一个 `cc-ode` 命令（都用 root 执行）：
+
+| 命令 | 作用 |
+| --- | --- |
+| `cc-ode update` | **一键更新**：先备份数据，再拉最新代码、更新 Claude Code、重启 |
+| `cc-ode info` | 再看一遍访问地址和访问密码 |
+| `cc-ode login` | 登录 / 重新登录 Claude 订阅 |
+| `cc-ode status` | 服务状态、登录状态、代码版本 |
+| `cc-ode logs` | 实时日志，Ctrl+C 退出 |
+| `cc-ode restart` | 重启 |
+
+## 脚本做了什么
+
+- 装 Node.js 22（NodeSource）、Caddy（官方源）、git、ufw；装 Claude Code（`npm i -g @anthropic-ai/claude-code`）。
+- 建一个专门跑服务的普通用户 `ccode`。Claude 的登录凭据在它的家目录里。
+- 代码放在 `/opt/cc-ode`，归 root；服务用户只能读，改不了。
+- 生成 `/opt/cc-ode/.env`：48 位随机访问密码，SQLite 存储，Bridge 用 `print` 模式（即 `claude -p`）并只监听本机。**只在第一次生成**，重跑脚本和更新都不会改它。
+- 两个 systemd 服务，开机自启、崩溃自动重启：`cc-ode`（应用，8787）和 `cc-ode-bridge`（Claude Code 桥，8788）。两个端口都只在本机，对外只有 Caddy。
+- Caddy 自动申请和续期 HTTPS 证书，反代到应用。
+- 防火墙只开 SSH、80、443。
+
+| 东西 | 位置 |
+| --- | --- |
+| 数据（聊天、记忆、Space、上传的图片） | `/var/lib/cc-ode` |
+| 更新前的自动备份（留最近 5 份） | `/var/backups/cc-ode` |
+| 人设 | `/home/ccode/companion-home/CLAUDE.md`，改完下一条消息起生效 |
+| 配置 | `/opt/cc-ode/.env`，改完执行 `cc-ode restart` |
+
+脚本可以重复执行：中途失败了，修好原因后再跑同一条命令即可。
+
+## 遇到问题
+
+| 现象 | 处理 |
+| --- | --- |
+| 回复是「演示 AI 在私聊里收到了…」 | Claude 订阅没登录或登录已失效。执行 `cc-ode login` |
+| 浏览器提示证书错误或打不开 | 确认云厂商的安全组放行了 80 和 443；等一两分钟让证书签下来；`journalctl -u caddy -n 50` 看原因。免费域名偶尔会撞上签发频率限制，换成自己的域名最稳 |
+| 回复很慢或超时 | `cc-ode logs` 看 Bridge 的输出；订阅额度用完时也会这样 |
+| 想换访问密码 | 改 `/opt/cc-ode/.env` 里的 `APP_AUTH_TOKEN`，然后 `cc-ode restart` |
+| 想换一台机器 | 新机器部署好后，停掉服务，把旧机器的 `/var/lib/cc-ode` 整个拷过去（属主 `ccode`），再 `cc-ode restart` |
+
+## 说明
+
+- `print` 模式下不显示思考过程（订阅版 CLI 在这个模式里不返回思考内容），需要工具授权的操作会被直接拒绝。想要思考过程可以把 `.env` 里的 `BRIDGE_MODE` 改成 `interactive`，但全新环境要先手动过几道确认，见 [CC-CONNECT.md](CC-CONNECT.md)。
+- 自动提炼记忆和主动消息默认关闭，因为它们会消耗订阅额度。要开就改 `.env` 里的 `MEMORY_EXTRACT_EVERY` 和 `HEARTBEAT_ENABLED`。
+- 这是给个人自用的部署方式：订阅额度是你自己的账号的，访问密码不要给别人。

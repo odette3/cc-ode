@@ -60,6 +60,8 @@ The app works without an API key. It uses the built-in mock agent until `OPENAI_
 
 Paste [`docs/AI_GUIDED_SETUP.md`](docs/AI_GUIDED_SETUP.md) into any AI assistant (Claude / ChatGPT / Gemini) with the line "请按下面这份 spec 一步一步引导我安装 CC Companion". It acts as an interactive installer: it explains each step, gives you the command, waits for your output, verifies it, then moves on. （中文引导，适合不想读文档的用户。）
 
+To put it on a fresh Ubuntu 24.04 VPS with your Claude subscription in one command, see [`docs/DEPLOY-VPS.md`](docs/DEPLOY-VPS.md) (Chinese).
+
 ## Deployment Modes
 
 ### Mode 1: Standalone (API Direct)

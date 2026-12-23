@@ -56,6 +56,8 @@ npm start
 
 需要引导式安装时，使用 [AI 安装指南](docs/AI_GUIDED_SETUP.md)。
 
+想直接装到一台 Ubuntu VPS 上并用 Claude 订阅：一条命令，见 [一键部署](docs/DEPLOY-VPS.md)。
+
 ## 接入模型
 
 ### OpenAI 兼容 API
@@ -178,6 +180,7 @@ data/                     本地运行数据，不进入 Git
 |---|---|
 | [CHANGELOG.md](CHANGELOG.md) | 版本更新记录 |
 | [docs/AI_GUIDED_SETUP.md](docs/AI_GUIDED_SETUP.md) | AI 引导式安装 |
+| [docs/DEPLOY-VPS.md](docs/DEPLOY-VPS.md) | 一键部署到 Ubuntu VPS（Claude Code 订阅） |
 | [docs/CC-CONNECT.md](docs/CC-CONNECT.md) | Claude Code Bridge |
 | [docs/ADAPTERS.md](docs/ADAPTERS.md) | DSH、Forge 和 Quota 适配器 |
 | [docs/PWA.md](docs/PWA.md) | PWA 与缓存 |

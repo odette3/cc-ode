@@ -6,6 +6,7 @@
 
 ### 新增
 
+- 新增一键部署脚本 `scripts/deploy.sh`（全新 Ubuntu 24.04 VPS，`claude -p` 接官方订阅）：装依赖、拉代码、生成访问密码、HTTPS、开机自启；装完提供 `cc-ode update / login / info / status / logs / restart`。说明见 `docs/DEPLOY-VPS.md`。
 - 默认主题 `mist` 的视觉整体移植自 [InternalBeyond-Mobile](https://github.com/Sui-IB/InternalBeyond-Mobile)（© 2025-2026 Sui）：壁纸与白雾底、配色、字号字距、描边、高光、投影、圆角、白色浮雕图标及其 38–53px 自适应算法。与原版唯一的材质差别是白色底层更透（0.09）且不做磨砂模糊。
 - 新增 Space 页：封面、头像、昵称、个人简介、三格作品集、自定义文字；图文动态的发布、时间线浏览和删除。数据走现有存储（JSON 整存 / SQLite 的 kv），头像与昵称和私聊、设置共用同一份。接口为 `/api/space`、`/api/space/profile`、`/api/space/posts`。
 - 首页新增黑胶音乐组件：本地选歌、播放/暂停、上一首/下一首、列表循环/单曲循环/随机、拖动进度；切换页面保持播放。歌曲存在浏览器的 IndexedDB 里，不上传。
@@ -24,6 +25,7 @@
 
 ### 移除
 
+- 设置页撤下「群聊名字」「群聊唤起词」「群聊里不提到唤起词也自动回复」三项，保存设置时也不再提交它们。库里已有的值和服务端对这三个字段的处理不变。
 - 移除首页的「最近记忆」小组件和带头像、爱心的陪伴卡。
 - 移除 Jost 与 Cormorant Garamond 500 / 500 斜体字体文件。
 - 移除奶油白（light）、暖深色（dark）、星空（starry）、浮岛（island）四套主题及其全部素材、星空首屏、罗盘/星盘模块、主题轮换按钮、`theme_cycle` 接口字段和 `skyIcons` 设置。
