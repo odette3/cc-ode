@@ -92,3 +92,26 @@ test('新模块进了 Service Worker 的「每次拿最新」清单', () => {
   const sw = fs.readFileSync(path.join(REPO, 'public', 'sw.js'), 'utf8');
   for (const f of ['/js/space-view.js', '/js/music.js']) assert.ok(sw.includes(`'${f}'`), `${f} 不在 ALWAYS_FRESH 里`);
 });
+
+test('设置页不再有群聊三项,保存设置也不会改动库里已有的值', async () => {
+  const { renderSettings } = await import('../public/js/settings-view.js');
+  state.settings = settings({ groupName: '小群', agentMention: 'assistant', autoReplyGroup: true, user_avatar: '', assistant_avatar: '', agent: { model: '', mode: '' } });
+  state.themes = ['mist'];
+  const html = renderSettings({ notifySupported: () => false, notifyEnabled: () => false });
+  for (const name of ['groupName', 'agentMention', 'autoReplyGroup']) {
+    assert.ok(!html.includes(`name="${name}"`), `设置页还有 ${name}`);
+  }
+  assert.ok(html.includes('name="userName"') && html.includes('name="featureCopyAll"'), '其余设置项不该受影响');
+  // 表单提交不再碰这三项(以前 autoReplyGroup 没勾就会被提交成 false)。
+  const app = fs.readFileSync(path.join(REPO, 'public', 'app.js'), 'utf8');
+  const submit = /async function submitSettings\(form\) \{[\s\S]*?\n\}/.exec(app)[0].replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(submit, /autoReplyGroup|groupName|agentMention/);
+  // 服务端:不送这三项时保留原值;老客户端送来时仍然接受。
+  process.env.DATA_DIR = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'cc-settings-'));
+  process.env.CC_SKIP_DOTENV = '1';
+  const { normalizeSettings } = await import('../lib/state.js');
+  const stored = normalizeSettings({ groupName: '我们的群', agentMention: 'ode', autoReplyGroup: true });
+  const merged = normalizeSettings({ ...stored, userName: '新名字' });
+  assert.deepEqual([merged.groupName, merged.agentMention, merged.autoReplyGroup], ['我们的群', 'ode', true]);
+  assert.equal(normalizeSettings({ ...stored, autoReplyGroup: false }).autoReplyGroup, false);
+});

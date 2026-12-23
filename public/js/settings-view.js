@@ -30,8 +30,6 @@ function renderSettings({ notifySupported, notifyEnabled }) {
         ${field('assistantName', 'AI 名字', s.assistantName)}
         ${field('user_signature', '你的签名', s.user_signature || '', '写一句自己的状态')}
         ${field('assistant_signature', 'AI 签名', s.assistant_signature || '', '写一句 TA 的状态')}
-        ${field('groupName', '群聊名字', s.groupName)}
-        ${field('agentMention', '群聊唤起词', s.agentMention)}
         <div class="form-row session-limit-row">
           <label for="session-max-tokens">Session 自动更换长度：<strong data-session-limit-value>${Number(s.session_max_tokens_k || 600)}K</strong></label>
           <input id="session-max-tokens" name="session_max_tokens_k" type="range" min="32" max="960" step="16" value="${Number(s.session_max_tokens_k || 600)}">
@@ -67,7 +65,6 @@ function renderSettings({ notifySupported, notifyEnabled }) {
           </div>
         </div>` : ''}
       </div>
-      <label class="chip"><input name="autoReplyGroup" type="checkbox" ${s.autoReplyGroup ? 'checked' : ''}> 群聊里不提到唤起词也自动回复</label>
       <div class="setting-group">
         <div class="setting-group-head"><span class="setting-group-title">消息操作</span></div>
         <p class="setting-group-hint">控制气泡上出现哪些按钮</p>

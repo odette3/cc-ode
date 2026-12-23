@@ -1047,7 +1047,8 @@ async function submitMemory(form) {
 async function submitSettings(form) {
   const previous = { ...state.settings };
   const body = Object.fromEntries(new FormData(form).entries());
-  body.autoReplyGroup = form.elements.autoReplyGroup.checked;
+  // 群聊名字 / 唤起词 / 自动回复三项已从设置页撤下:表单不再提交它们,
+  // 服务端按「只合并送来的字段」处理,库里已有的值原样保留。
   body.featureCopyAll = form.elements.featureCopyAll ? form.elements.featureCopyAll.checked : true;
   body.featureRecall = form.elements.featureRecall ? form.elements.featureRecall.checked : true;
   body.featureDelete = form.elements.featureDelete ? form.elements.featureDelete.checked : true;
